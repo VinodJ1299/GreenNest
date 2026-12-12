@@ -1,0 +1,53 @@
+import express from 'express';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+import dotenv from 'dotenv';
+import connectDB from './config/db.js';
+import healthRoutes from './routes/healthRoutes.js';
+import { notFound, errorHandler } from './middleware/errorMiddleware.js';
+
+// Load environment variables from .env file
+dotenv.config();
+
+const app = express();
+const PORT = process.env.PORT || 5001;
+const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
+
+// Core middleware
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
+app.use(
+  cors({
+    origin: CLIENT_URL,
+    credentials: true,
+  })
+);
+
+// Root route
+app.get('/', (req, res) => {
+  res.status(200).json({
+    status: 'success',
+    message: 'Welcome to GreenNest API',
+    version: '1.0.0',
+    health: '/api/health',
+  });
+});
+
+// API routes
+app.use('/api/health', healthRoutes);
+
+// Centralized error handling
+app.use(notFound);
+app.use(errorHandler);
+
+// Start server and initialize MongoDB connection
+const startServer = async () => {
+  await connectDB();
+
+  app.listen(PORT, () => {
+    console.log(`GreenNest API server running on http://localhost:${PORT}`);
+  });
+};
+
+startServer();
