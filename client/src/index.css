@@ -1,1 +1,49 @@
 @import "tailwindcss";
+
+@theme {
+  --color-forest: #173d2c;
+  --color-leaf: #4f8a52;
+  --color-sage: #a8bfa0;
+  --color-cream: #f3f6ec;
+  --color-ink: #202820;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background-color: #ffffff;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeSlideUp 0.65s ease-out both;
+}
+
+.animate-fade-up-delay {
+  animation: fadeSlideUp 0.75s ease-out 0.12s both;
+}
