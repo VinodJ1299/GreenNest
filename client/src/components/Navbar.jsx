@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sprout, Search, ShoppingBag, Menu, X, LogOut, User } from 'lucide-react';
+import { Sprout, Search, ShoppingBag, Menu, X, LogOut, User, LayoutDashboard } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { getDashboardPathForUser } from '../routes/ProtectedRoute';
 
 const NAV_LINKS = [
   { label: 'Home', to: '/' },
@@ -116,10 +117,13 @@ function Navbar({ cartCount = 0 }) {
 
             {isAuthenticated ? (
               <div className="flex items-center gap-2 ml-1">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-cream border border-sage/40 text-xs font-semibold text-forest">
-                  <User className="w-3.5 h-3.5 text-leaf" />
+                <Link
+                  to={getDashboardPathForUser(user)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-cream border border-sage/40 text-xs font-semibold text-forest hover:border-leaf transition-colors"
+                >
+                  <LayoutDashboard className="w-3.5 h-3.5 text-leaf" />
                   <span>{user?.name?.split(' ')[0]}</span>
-                </span>
+                </Link>
                 <button
                   type="button"
                   onClick={handleLogout}
@@ -206,10 +210,14 @@ function Navbar({ cartCount = 0 }) {
           <div className="pt-2 border-t border-sage/25">
             {isAuthenticated ? (
               <div className="space-y-2">
-                <div className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-forest">
+                <Link
+                  to={getDashboardPathForUser(user)}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 rounded-md bg-cream border border-sage/40 text-sm font-medium text-forest"
+                >
                   <User className="w-4 h-4 text-leaf" />
-                  <span>Signed in as {user?.name}</span>
-                </div>
+                  <span>My Dashboard ({user?.name})</span>
+                </Link>
                 <button
                   type="button"
                   onClick={handleLogout}

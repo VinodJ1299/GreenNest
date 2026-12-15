@@ -13,6 +13,7 @@ import {
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
+import { getDashboardPathForUser } from '../routes/ProtectedRoute';
 
 function LoginPage({ cartCount = 0, apiStatus = 'checking' }) {
   const [email, setEmail] = useState('');
@@ -54,8 +55,9 @@ function LoginPage({ cartCount = 0, apiStatus = 'checking' }) {
         password,
       });
       setSuccess(data?.message || 'Login successful! Redirecting...');
+      const targetPath = getDashboardPathForUser(data?.user);
       setTimeout(() => {
-        navigate('/');
+        navigate(targetPath);
       }, 600);
     } catch (err) {
       const message =

@@ -12,9 +12,12 @@ const sanitizeUser = (user) => ({
   name: user.name,
   email: user.email,
   phone: user.phone,
+  address: user.address || '',
   role: user.role,
+  isApproved: user.isApproved,
   isVerified: user.isVerified,
   isActive: user.isActive,
+  gardenerProfile: user.role === 'gardener' ? user.gardenerProfile : undefined,
   createdAt: user.createdAt,
 });
 
@@ -68,6 +71,7 @@ export const registerUser = async (req, res, next) => {
       phone: phone ? phone.trim() : '',
       password,
       role: 'customer',
+      isApproved: true,
     });
 
     const token = generateToken(user);

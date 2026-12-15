@@ -76,3 +76,50 @@ export const authorizeRoles = (...allowedRoles) => {
     next();
   };
 };
+
+/**
+ * Ensures the authenticated user is an admin-approved vendor.
+ */
+export const requireApprovedVendor = (req, res, next) => {
+  if (!req.user || req.user.role !== 'vendor') {
+    return res.status(403).json({
+      status: 'error',
+      message: 'Access forbidden: vendor account required.',
+    });
+  }
+
+  if (!req.user.isApproved) {
+    return res.status(403).json({
+      status: 'error',
+      message: 'Vendor account is pending admin approval.',
+    });
+  }
+
+  next();
+};
+
+/**
+ * Ensures the authenticated user is an admin-approved gardener.
+ */
+export const requireApprovedGardener = (req, res, next) => {
+  if (!req.user || req.user.role !== 'gardener') {
+    return res.status(403).json({
+      status: 'error',
+      message: 'Access forbidden: gardener account required.',
+    });
+  }
+
+  if (!req.user.isApproved) {
+    return res.status(403).json({
+      status: 'error',
+      message: 'Gardener account is pending admin approval.',
+    });
+  }
+
+  next();
+};
+
+/**
+ * Convenience middleware for admin-only endpoints.
+ */
+export const requireAdmin = authorizeRoles('admin');

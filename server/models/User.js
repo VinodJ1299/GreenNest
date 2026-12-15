@@ -23,6 +23,11 @@ const userSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    address: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     password: {
       type: String,
       required: [true, 'Password is required'],
@@ -31,8 +36,14 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['customer', 'vendor', 'admin'],
+      enum: ['customer', 'vendor', 'gardener', 'admin'],
       default: 'customer',
+    },
+    isApproved: {
+      type: Boolean,
+      default: function () {
+        return this.role === 'customer' || this.role === 'admin';
+      },
     },
     isVerified: {
       type: Boolean,
@@ -41,6 +52,21 @@ const userSchema = new mongoose.Schema(
     isActive: {
       type: Boolean,
       default: true,
+    },
+    gardenerProfile: {
+      isAvailable: {
+        type: Boolean,
+        default: true,
+      },
+      hourlyRate: {
+        type: Number,
+        default: 499,
+        min: 0,
+      },
+      specialties: {
+        type: [String],
+        default: ['Home Gardening', 'Plant Care'],
+      },
     },
   },
   {

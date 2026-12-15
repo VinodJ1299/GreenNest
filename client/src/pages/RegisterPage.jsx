@@ -15,6 +15,7 @@ import {
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
+import { getDashboardPathForUser } from '../routes/ProtectedRoute';
 
 function RegisterPage({ cartCount = 0, apiStatus = 'checking' }) {
   const [formData, setFormData] = useState({
@@ -88,8 +89,9 @@ function RegisterPage({ cartCount = 0, apiStatus = 'checking' }) {
         password: formData.password,
       });
       setSuccess(data?.message || 'Account created! Redirecting...');
+      const targetPath = getDashboardPathForUser(data?.user);
       setTimeout(() => {
-        navigate('/');
+        navigate(targetPath);
       }, 700);
     } catch (err) {
       const message =

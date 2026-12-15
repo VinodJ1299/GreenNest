@@ -1,9 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import HomePage from '../pages/HomePage';
+import ShopPage from '../pages/ShopPage';
+import ProductDetailsPage from '../pages/ProductDetailsPage';
 import LoginPage from '../pages/LoginPage';
 import RegisterPage from '../pages/RegisterPage';
 import PlaceholderPage from '../pages/PlaceholderPage';
+import AccessDeniedPage from '../pages/AccessDeniedPage';
+import ProtectedRoute from './ProtectedRoute';
+import CustomerDashboard from '../pages/dashboard/CustomerDashboard';
+import VendorDashboard from '../pages/dashboard/VendorDashboard';
+import GardenerDashboard from '../pages/dashboard/GardenerDashboard';
+import AdminDashboard from '../pages/dashboard/AdminDashboard';
 import { checkApiHealth } from '../services/healthService';
 
 function AppRoutes() {
@@ -30,8 +38,8 @@ function AppRoutes() {
     };
   }, []);
 
-  const handleAddToCart = () => {
-    setCartCount((prev) => prev + 1);
+  const handleAddToCart = (_product, qty = 1) => {
+    setCartCount((prev) => prev + qty);
   };
 
   return (
@@ -49,10 +57,9 @@ function AppRoutes() {
       <Route
         path="/shop"
         element={
-          <PlaceholderPage
-            title="GreenNest Shop"
-            description="Our full plant, seed, planter, and gardening tools catalog is being prepared and will launch in the next phase."
+          <ShopPage
             cartCount={cartCount}
+            onAddToCart={handleAddToCart}
             apiStatus={apiStatus}
           />
         }
@@ -60,12 +67,10 @@ function AppRoutes() {
       <Route
         path="/products/:id"
         element={
-          <PlaceholderPage
-            title="Product Details"
-            description="Detailed plant care instructions and specifications will appear here once the catalog backend is connected."
+          <ProductDetailsPage
             cartCount={cartCount}
+            onAddToCart={handleAddToCart}
             apiStatus={apiStatus}
-            isProductDetail
           />
         }
       />
@@ -119,6 +124,50 @@ function AppRoutes() {
             cartCount={cartCount}
             apiStatus={apiStatus}
           />
+        }
+      />
+      <Route
+        path="/access-denied"
+        element={<AccessDeniedPage reason="pending_approval" apiStatus={apiStatus} />}
+      />
+      <Route
+        path="/dashboard/customer"
+        element={
+          <ProtectedRoute allowedRoles={['customer']} apiStatus={apiStatus}>
+            <CustomerDashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/dashboard/vendor"
+        element={
+          <ProtectedRoute
+            allowedRoles={['vendor']}
+            requireApproval
+            apiStatus={apiStatus}
+          >
+            <VendorDashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/dashboard/gardener"
+        element={
+          <ProtectedRoute
+            allowedRoles={['gardener']}
+            requireApproval
+            apiStatus={apiStatus}
+          >
+            <GardenerDashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/dashboard/admin"
+        element={
+          <ProtectedRoute allowedRoles={['admin']} apiStatus={apiStatus}>
+            <AdminDashboard />
+          </ProtectedRoute>
         }
       />
     </Routes>

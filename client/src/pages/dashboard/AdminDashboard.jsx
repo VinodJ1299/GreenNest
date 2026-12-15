@@ -1,0 +1,434 @@
+import { useEffect, useState, useCallback } from 'react';
+import {
+  LayoutDashboard,
+  Users,
+  Store,
+  Sprout,
+  Package,
+  ShoppingCart,
+  Calendar,
+  ShieldCheck,
+  Trash2,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
+} from 'lucide-react';
+import DashboardLayout from '../../components/dashboard/DashboardLayout';
+import StatCard from '../../components/dashboard/StatCard';
+import DashboardTable from '../../components/dashboard/DashboardTable';
+import {
+  fetchAdminDashboard,
+  updateUserApproval,
+  updateUserStatus,
+  adminDeleteProduct,
+} from '../../services/dashboardService';
+
+const NAV_ITEMS = [
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'users', label: 'User Management', icon: Users },
+  { id: 'vendors', label: 'Vendor Management', icon: Store },
+  { id: 'gardeners', label: 'Gardener Management', icon: Sprout },
+  { id: 'products', label: 'Product Management', icon: Package },
+  { id: 'monitoring', label: 'Orders & Bookings', icon: ShoppingCart },
+];
+
+function AdminDashboard() {
+  const [activeTab, setActiveTab] = useState('overview');
+  const [dashboardData, setDashboardData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [feedback, setFeedback] = useState(null);
+
+  const loadAdminData = useCallback(async () => {
+    try {
+      const data = await fetchAdminDashboard();
+      setDashboardData(data);
+      setError('');
+    } catch (err) {
+      setError(
+        err.response?.data?.message || 'Unable to load administrator dashboard.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAdminData();
+  }, [loadAdminData]);
+
+  const handleApprovalToggle = async (userId, nextApproved) => {
+    setFeedback(null);
+    try {
+      const res = await updateUserApproval(userId, nextApproved);
+      setFeedback({ type: 'success', text: res.message });
+      await loadAdminData();
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err.response?.data?.message || 'Failed to update approval.',
+      });
+    }
+  };
+
+  const handleStatusToggle = async (userId, nextActive) => {
+    setFeedback(null);
+    try {
+      const res = await updateUserStatus(userId, nextActive);
+      setFeedback({ type: 'success', text: res.message });
+      await loadAdminData();
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err.response?.data?.message || 'Failed to update account status.',
+      });
+    }
+  };
+
+  const handleDeleteProduct = async (productId) => {
+    setFeedback(null);
+    try {
+      const res = await adminDeleteProduct(productId);
+      setFeedback({ type: 'success', text: res.message });
+      await loadAdminData();
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err.response?.data?.message || 'Failed to delete product.',
+      });
+    }
+  };
+
+  const stats = dashboardData?.stats || {
+    totalUsers: 0,
+    totalVendors: 0,
+    totalGardeners: 0,
+    totalProducts: 0,
+    totalOrders: 0,
+    totalBookings: 0,
+    pendingVendorApprovals: 0,
+    pendingGardenerApprovals: 0,
+  };
+
+  const allUsers = dashboardData?.users || [];
+  const vendors = allUsers.filter((u) => u.role === 'vendor');
+  const gardeners = allUsers.filter((u) => u.role === 'gardener');
+  const pendingApprovals = allUsers.filter(
+    (u) => (u.role === 'vendor' || u.role === 'gardener') && !u.isApproved
+  );
+
+  const userColumns = [
+    { key: 'name', label: 'Name' },
+    { key: 'email', label: 'Email' },
+    {
+      key: 'role',
+      label: 'Role',
+      render: (row) => (
+        <span className="capitalize font-medium text-forest">{row.role}</span>
+      ),
+    },
+    {
+      key: 'isActive',
+      label: 'Status',
+      render: (row) => (
+        <span
+          className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+            row.isActive
+              ? 'bg-emerald-50 text-leaf border border-emerald-200'
+              : 'bg-red-50 text-red-700 border border-red-200'
+          }`}
+        >
+          {row.isActive ? 'Active' : 'Disabled'}
+        </span>
+      ),
+    },
+    {
+      key: 'actions',
+      label: 'Actions',
+      render: (row) =>
+        row.role !== 'admin' ? (
+          <button
+            type="button"
+            onClick={() => handleStatusToggle(row.id, !row.isActive)}
+            className="px-3 py-1 rounded-md border border-sage/60 text-xs font-medium text-forest hover:bg-cream"
+          >
+            {row.isActive ? 'Disable' : 'Activate'}
+          </button>
+        ) : (
+          <span className="text-xs text-ink/50">Protected</span>
+        ),
+    },
+  ];
+
+  const partnerColumns = [
+    { key: 'name', label: 'Name' },
+    { key: 'email', label: 'Email' },
+    {
+      key: 'role',
+      label: 'Role',
+      render: (row) => <span className="capitalize">{row.role}</span>,
+    },
+    {
+      key: 'isApproved',
+      label: 'Approval',
+      render: (row) => (
+        <span
+          className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+            row.isApproved
+              ? 'bg-emerald-50 text-leaf border border-emerald-200'
+              : 'bg-amber-50 text-amber-800 border border-amber-200'
+          }`}
+        >
+          {row.isApproved ? 'Approved' : 'Pending'}
+        </span>
+      ),
+    },
+    {
+      key: 'actions',
+      label: 'Manage Approval',
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => handleApprovalToggle(row.id, !row.isApproved)}
+          className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
+            row.isApproved
+              ? 'border border-amber-300 text-amber-900 hover:bg-amber-50'
+              : 'bg-forest text-white hover:bg-leaf'
+          }`}
+        >
+          {row.isApproved ? 'Revoke' : 'Approve'}
+        </button>
+      ),
+    },
+  ];
+
+  const productColumns = [
+    { key: 'name', label: 'Product' },
+    { key: 'category', label: 'Category' },
+    {
+      key: 'vendor',
+      label: 'Vendor',
+      render: (row) => row.vendor?.name || 'Unknown',
+    },
+    {
+      key: 'price',
+      label: 'Price',
+      render: (row) => `₹${Number(row.price).toLocaleString('en-IN')}`,
+    },
+    { key: 'stock', label: 'Stock' },
+    {
+      key: 'actions',
+      label: 'Remove',
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => handleDeleteProduct(row._id)}
+          aria-label={`Remove ${row.name}`}
+          className="p-1.5 rounded-md border border-red-200 text-red-700 hover:bg-red-50"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
+      ),
+    },
+  ];
+
+  return (
+    <DashboardLayout
+      title="Administrator Dashboard"
+      subtitle="Platform governance, user approvals, catalog oversight, and monitoring"
+      roleLabel="System Admin"
+      navItems={NAV_ITEMS}
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+    >
+      {loading ? (
+        <div className="bg-white border border-sage/35 rounded-xl p-12 flex items-center justify-center gap-3 text-forest">
+          <Loader2 className="w-5 h-5 animate-spin text-leaf" />
+          <span className="text-sm font-medium">
+            Loading platform overview...
+          </span>
+        </div>
+      ) : error ? (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-red-800 text-sm">
+          {error}
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {feedback && (
+            <div
+              role="status"
+              className={`flex items-center gap-2 p-3.5 rounded-md text-sm border ${
+                feedback.type === 'error'
+                  ? 'bg-red-50 border-red-200 text-red-800'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              }`}
+            >
+              {feedback.type === 'error' ? (
+                <AlertCircle className="w-4 h-4 shrink-0" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-leaf" />
+              )}
+              <span>{feedback.text}</span>
+            </div>
+          )}
+
+          {activeTab === 'overview' && (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <StatCard
+                  label="Registered Users"
+                  value={stats.totalUsers}
+                  icon={Users}
+                />
+                <StatCard
+                  label="Total Vendors"
+                  value={stats.totalVendors}
+                  subtitle={`${stats.pendingVendorApprovals} pending approval`}
+                  icon={Store}
+                />
+                <StatCard
+                  label="Total Gardeners"
+                  value={stats.totalGardeners}
+                  subtitle={`${stats.pendingGardenerApprovals} pending approval`}
+                  icon={Sprout}
+                />
+                <StatCard
+                  label="Total Products"
+                  value={stats.totalProducts}
+                  icon={Package}
+                />
+                <StatCard
+                  label="Total Orders"
+                  value={stats.totalOrders}
+                  subtitle="Orders module upcoming"
+                  icon={ShoppingCart}
+                />
+                <StatCard
+                  label="Service Bookings"
+                  value={stats.totalBookings}
+                  subtitle="Bookings module upcoming"
+                  icon={Calendar}
+                />
+                <StatCard
+                  label="Pending Vendors"
+                  value={stats.pendingVendorApprovals}
+                  icon={ShieldCheck}
+                />
+                <StatCard
+                  label="Pending Gardeners"
+                  value={stats.pendingGardenerApprovals}
+                  icon={ShieldCheck}
+                />
+              </div>
+
+              <div className="space-y-3">
+                <h2 className="text-lg font-semibold text-forest">
+                  Pending Vendor &amp; Gardener Approvals
+                </h2>
+                <DashboardTable
+                  columns={partnerColumns}
+                  data={pendingApprovals}
+                  emptyTitle="No pending approvals"
+                  emptyDescription="All vendor and gardener applications have been reviewed."
+                />
+              </div>
+            </>
+          )}
+
+          {activeTab === 'users' && (
+            <div className="space-y-3">
+              <h2 className="text-lg font-semibold text-forest">
+                User Management
+              </h2>
+              <DashboardTable
+                columns={userColumns}
+                data={allUsers}
+                emptyTitle="No users found"
+              />
+            </div>
+          )}
+
+          {activeTab === 'vendors' && (
+            <div className="space-y-3">
+              <h2 className="text-lg font-semibold text-forest">
+                Vendor Management
+              </h2>
+              <DashboardTable
+                columns={partnerColumns}
+                data={vendors}
+                emptyTitle="No vendor accounts registered"
+                emptyDescription="Vendor accounts provisioned for nurseries will appear here for approval."
+              />
+            </div>
+          )}
+
+          {activeTab === 'gardeners' && (
+            <div className="space-y-3">
+              <h2 className="text-lg font-semibold text-forest">
+                Gardener Management
+              </h2>
+              <DashboardTable
+                columns={partnerColumns}
+                data={gardeners}
+                emptyTitle="No gardener accounts registered"
+                emptyDescription="Gardener accounts will appear here for verification and approval."
+              />
+            </div>
+          )}
+
+          {activeTab === 'products' && (
+            <div className="space-y-3">
+              <h2 className="text-lg font-semibold text-forest">
+                Product Management
+              </h2>
+              <DashboardTable
+                columns={productColumns}
+                data={dashboardData?.products || []}
+                emptyTitle="No vendor products listed yet"
+                emptyDescription="Products added by approved vendors will appear here."
+              />
+            </div>
+          )}
+
+          {activeTab === 'monitoring' && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="space-y-3">
+                <h2 className="text-lg font-semibold text-forest">
+                  Order Monitoring
+                </h2>
+                <DashboardTable
+                  columns={[
+                    { key: 'orderId', label: 'Order ID' },
+                    { key: 'customer', label: 'Customer' },
+                    { key: 'status', label: 'Status' },
+                  ]}
+                  data={dashboardData?.orders || []}
+                  emptyTitle="No orders to monitor"
+                  emptyDescription="Platform order monitoring will activate once checkout is implemented."
+                />
+              </div>
+
+              <div className="space-y-3">
+                <h2 className="text-lg font-semibold text-forest">
+                  Booking Monitoring
+                </h2>
+                <DashboardTable
+                  columns={[
+                    { key: 'bookingId', label: 'Booking ID' },
+                    { key: 'service', label: 'Service' },
+                    { key: 'status', label: 'Status' },
+                  ]}
+                  data={dashboardData?.bookings || []}
+                  emptyTitle="No bookings to monitor"
+                  emptyDescription="Gardening service booking monitoring will activate once scheduling is implemented."
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </DashboardLayout>
+  );
+}
+
+export default AdminDashboard;
