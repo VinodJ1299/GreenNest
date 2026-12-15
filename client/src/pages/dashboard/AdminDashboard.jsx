@@ -23,6 +23,7 @@ import {
   adminDeleteProduct,
 } from '../../services/dashboardService';
 import { fetchAdminOrders } from '../../services/orderService';
+import { fetchAdminBookings } from '../../services/bookingService';
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -41,6 +42,8 @@ function AdminDashboard() {
   const [feedback, setFeedback] = useState(null);
   const [orderStatusFilter, setOrderStatusFilter] = useState('');
   const [filteredOrders, setFilteredOrders] = useState(null);
+  const [bookingStatusFilter, setBookingStatusFilter] = useState('');
+  const [filteredBookings, setFilteredBookings] = useState(null);
 
   const loadAdminData = useCallback(async () => {
     try {
@@ -111,6 +114,19 @@ function AdminDashboard() {
       setFeedback({
         type: 'error',
         text: err.response?.data?.message || 'Failed to filter orders.',
+      });
+    }
+  };
+
+  const handleBookingFilterChange = async (status) => {
+    setBookingStatusFilter(status);
+    try {
+      const res = await fetchAdminBookings(status);
+      setFilteredBookings(res.bookings || []);
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err.response?.data?.message || 'Failed to filter bookings.',
       });
     }
   };
@@ -321,7 +337,9 @@ function AdminDashboard() {
                 <StatCard
                   label="Service Bookings"
                   value={stats.totalBookings}
-                  subtitle="Bookings module upcoming"
+                  subtitle={`${stats.pendingBookings || 0} pending · ${
+                    stats.confirmedBookings || 0
+                  } confirmed · ${stats.cancelledBookings || 0} cancelled`}
                   icon={Calendar}
                 />
                 <StatCard
@@ -467,18 +485,61 @@ function AdminDashboard() {
               </div>
 
               <div className="space-y-3">
-                <h2 className="text-lg font-semibold text-forest">
-                  Booking Monitoring
-                </h2>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <h2 className="text-lg font-semibold text-forest">
+                    Booking Monitoring
+                  </h2>
+                  <select
+                    value={bookingStatusFilter}
+                    onChange={(e) => handleBookingFilterChange(e.target.value)}
+                    aria-label="Filter bookings by status"
+                    className="px-3 py-1.5 rounded-md border border-sage/60 bg-white text-xs font-medium text-forest focus:outline-none focus:border-forest self-start sm:self-auto"
+                  >
+                    <option value="">All Statuses</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Confirmed">Confirmed</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Rejected">Rejected</option>
+                    <option value="Cancelled">Cancelled</option>
+                  </select>
+                </div>
                 <DashboardTable
                   columns={[
-                    { key: 'bookingId', label: 'Booking ID' },
-                    { key: 'service', label: 'Service' },
-                    { key: 'status', label: 'Status' },
+                    { key: 'bookingNumber', label: 'Booking #' },
+                    { key: 'serviceName', label: 'Service' },
+                    {
+                      key: 'customer',
+                      label: 'Customer',
+                      render: (row) => row.customer?.name || 'Customer',
+                    },
+                    {
+                      key: 'gardener',
+                      label: 'Gardener',
+                      render: (row) => row.gardener?.name || 'Gardener',
+                    },
+                    {
+                      key: 'scheduledDate',
+                      label: 'Schedule',
+                      render: (row) =>
+                        `${row.scheduledDate} · ${row.scheduledTime}`,
+                    },
+                    {
+                      key: 'bookingStatus',
+                      label: 'Status',
+                      render: (row) => (
+                        <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-cream border border-sage/40 text-forest">
+                          {row.bookingStatus}
+                        </span>
+                      ),
+                    },
                   ]}
-                  data={dashboardData?.bookings || []}
+                  data={
+                    filteredBookings !== null
+                      ? filteredBookings
+                      : dashboardData?.bookings || []
+                  }
                   emptyTitle="No bookings to monitor"
-                  emptyDescription="Gardening service booking monitoring will activate once scheduling is implemented."
+                  emptyDescription="Customer gardening service bookings will appear here."
                 />
               </div>
             </div>

@@ -154,10 +154,37 @@ function CustomerDashboard() {
   ];
 
   const bookingColumns = [
-    { key: 'service', label: 'Service' },
-    { key: 'date', label: 'Scheduled Date' },
-    { key: 'gardener', label: 'Gardener' },
-    { key: 'status', label: 'Status' },
+    {
+      key: 'serviceName',
+      label: 'Service',
+      render: (row) => (
+        <Link
+          to={`/my-bookings/${row._id}`}
+          className="font-semibold text-forest hover:text-leaf underline underline-offset-4"
+        >
+          {row.serviceName}
+        </Link>
+      ),
+    },
+    {
+      key: 'scheduledDate',
+      label: 'Scheduled',
+      render: (row) => `${row.scheduledDate} · ${row.scheduledTime}`,
+    },
+    {
+      key: 'gardener',
+      label: 'Gardener',
+      render: (row) => row.gardener?.name || 'Assigned Gardener',
+    },
+    {
+      key: 'bookingStatus',
+      label: 'Status',
+      render: (row) => (
+        <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-cream border border-sage/40 text-forest">
+          {row.bookingStatus}
+        </span>
+      ),
+    },
   ];
 
   return (
@@ -206,6 +233,12 @@ function CustomerDashboard() {
                   >
                     Browse Plants
                   </Link>
+                  <Link
+                    to="/my-bookings"
+                    className="px-4 py-2 rounded-md border border-forest/30 text-forest text-sm font-medium hover:bg-cream transition-colors"
+                  >
+                    My Bookings
+                  </Link>
                   <button
                     type="button"
                     onClick={() => setActiveTab('settings')}
@@ -217,24 +250,30 @@ function CustomerDashboard() {
               </div>
 
               {/* Metrics */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 <StatCard
                   label="Total Orders"
                   value={stats.totalOrders}
-                  subtitle="No orders placed yet"
+                  subtitle="View order history"
                   icon={ShoppingBag}
                 />
                 <StatCard
-                  label="Active Gardening Bookings"
-                  value={stats.activeBookings}
-                  subtitle="Booking module coming soon"
+                  label="Total Bookings"
+                  value={stats.totalBookings || 0}
+                  subtitle={`${stats.pendingBookings || 0} pending · ${
+                    stats.confirmedBookings || 0
+                  } confirmed`}
                   icon={Calendar}
                 />
                 <StatCard
-                  label="Wishlist Shortcut"
-                  value={stats.wishlistCount}
-                  subtitle="Save favorite plants soon"
-                  icon={Heart}
+                  label="Pending Bookings"
+                  value={stats.pendingBookings || 0}
+                  icon={Calendar}
+                />
+                <StatCard
+                  label="Confirmed Bookings"
+                  value={stats.confirmedBookings || 0}
+                  icon={Calendar}
                 />
               </div>
 

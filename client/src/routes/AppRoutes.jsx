@@ -3,6 +3,10 @@ import { Routes, Route } from 'react-router-dom';
 import HomePage from '../pages/HomePage';
 import ShopPage from '../pages/ShopPage';
 import ProductDetailsPage from '../pages/ProductDetailsPage';
+import ServicesPage from '../pages/ServicesPage';
+import BookingPage from '../pages/BookingPage';
+import MyBookingsPage from '../pages/MyBookingsPage';
+import BookingDetailsPage from '../pages/BookingDetailsPage';
 import CartPage from '../pages/CartPage';
 import CheckoutPage from '../pages/CheckoutPage';
 import OrderHistoryPage from '../pages/OrderHistoryPage';
@@ -78,15 +82,29 @@ function AppRoutes() {
           />
         }
       />
+      <Route path="/services" element={<ServicesPage apiStatus={apiStatus} />} />
       <Route
-        path="/services"
+        path="/services/:id/book"
         element={
-          <PlaceholderPage
-            title="Gardening Services"
-            description="Online scheduling for Home Gardening, Lawn Maintenance, Plant Care, and Pruning Services is coming soon."
-            cartCount={cartCount}
-            apiStatus={apiStatus}
-          />
+          <ProtectedRoute allowedRoles={['customer']} apiStatus={apiStatus}>
+            <BookingPage apiStatus={apiStatus} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/my-bookings"
+        element={
+          <ProtectedRoute allowedRoles={['customer']} apiStatus={apiStatus}>
+            <MyBookingsPage apiStatus={apiStatus} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/my-bookings/:id"
+        element={
+          <ProtectedRoute allowedRoles={['customer']} apiStatus={apiStatus}>
+            <BookingDetailsPage apiStatus={apiStatus} />
+          </ProtectedRoute>
         }
       />
       <Route

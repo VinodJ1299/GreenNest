@@ -10,6 +10,10 @@ import productRoutes from './routes/productRoutes.js';
 import cartRoutes from './routes/cartRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import vendorOrderRoutes from './routes/vendorOrderRoutes.js';
+import serviceRoutes from './routes/serviceRoutes.js';
+import gardenerServiceRoutes from './routes/gardenerServiceRoutes.js';
+import bookingRoutes from './routes/bookingRoutes.js';
+import gardenerBookingRoutes from './routes/gardenerBookingRoutes.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 
 // Load environment variables from .env file
@@ -48,6 +52,10 @@ app.use('/api/products', productRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/vendor/orders', vendorOrderRoutes);
+app.use('/api/services', serviceRoutes);
+app.use('/api/gardener/services', gardenerServiceRoutes);
+app.use('/api/bookings', bookingRoutes);
+app.use('/api/gardener/bookings', gardenerBookingRoutes);
 
 // Centralized error handling
 app.use(notFound);

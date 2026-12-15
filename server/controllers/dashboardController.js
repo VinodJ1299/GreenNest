@@ -2,6 +2,8 @@ import { validationResult } from 'express-validator';
 import User from '../models/User.js';
 import Product from '../models/Product.js';
 import Order from '../models/Order.js';
+import GardeningService from '../models/GardeningService.js';
+import Booking from '../models/Booking.js';
 
 const sanitizeUser = (user) => ({
   id: user._id,
@@ -23,9 +25,29 @@ const sanitizeUser = (user) => ({
 
 export const getCustomerDashboard = async (req, res, next) => {
   try {
-    const [totalOrders, recentOrders] = await Promise.all([
+    const [
+      totalOrders,
+      recentOrders,
+      totalBookings,
+      pendingBookings,
+      confirmedBookings,
+      recentBookings,
+    ] = await Promise.all([
       Order.countDocuments({ customer: req.user._id }),
       Order.find({ customer: req.user._id }).sort({ createdAt: -1 }).limit(5),
+      Booking.countDocuments({ customer: req.user._id }),
+      Booking.countDocuments({
+        customer: req.user._id,
+        bookingStatus: 'Pending',
+      }),
+      Booking.countDocuments({
+        customer: req.user._id,
+        bookingStatus: 'Confirmed',
+      }),
+      Booking.find({ customer: req.user._id })
+        .populate('gardener', 'name')
+        .sort({ createdAt: -1 })
+        .limit(5),
     ]);
 
     return res.status(200).json({
@@ -33,11 +55,14 @@ export const getCustomerDashboard = async (req, res, next) => {
       user: sanitizeUser(req.user),
       stats: {
         totalOrders,
-        activeBookings: 0,
+        totalBookings,
+        pendingBookings,
+        confirmedBookings,
+        activeBookings: pendingBookings + confirmedBookings,
         wishlistCount: 0,
       },
       recentOrders,
-      recentBookings: [],
+      recentBookings,
     });
   } catch (error) {
     next(error);
@@ -264,23 +289,59 @@ export const deleteVendorProduct = async (req, res, next) => {
 // Gardener Dashboard APIs
 // ========================
 
-export const getGardenerDashboard = async (req, res) => {
-  return res.status(200).json({
-    status: 'success',
-    stats: {
-      upcomingBookings: 0,
-      pendingRequests: 0,
-      completedServices: 0,
-      totalEarnings: 0,
-    },
-    gardenerProfile: req.user.gardenerProfile || {
-      isAvailable: true,
-      hourlyRate: 499,
-      specialties: ['Home Gardening', 'Plant Care'],
-    },
-    bookings: [],
-    history: [],
-  });
+export const getGardenerDashboard = async (req, res, next) => {
+  try {
+    const [services, bookings] = await Promise.all([
+      GardeningService.find({ gardener: req.user._id }).sort({ createdAt: -1 }),
+      Booking.find({ gardener: req.user._id })
+        .populate('customer', 'name phone')
+        .sort({ createdAt: -1 }),
+    ]);
+
+    const pendingRequests = bookings.filter(
+      (b) => b.bookingStatus === 'Pending'
+    ).length;
+    const confirmedBookings = bookings.filter(
+      (b) => b.bookingStatus === 'Confirmed'
+    ).length;
+    const completedServices = bookings.filter(
+      (b) => b.bookingStatus === 'Completed'
+    ).length;
+    const totalEarnings = bookings
+      .filter((b) => b.bookingStatus === 'Completed')
+      .reduce((sum, b) => sum + (b.price || 0), 0);
+
+    const upcomingAppointments = bookings.filter(
+      (b) => b.bookingStatus === 'Confirmed'
+    );
+    const history = bookings.filter((b) =>
+      ['Completed', 'Rejected', 'Cancelled'].includes(b.bookingStatus)
+    );
+
+    return res.status(200).json({
+      status: 'success',
+      stats: {
+        totalRequests: bookings.length,
+        upcomingBookings: confirmedBookings,
+        pendingRequests,
+        confirmedBookings,
+        completedServices,
+        totalEarnings,
+        activeServices: services.filter((s) => s.isActive).length,
+      },
+      gardenerProfile: req.user.gardenerProfile || {
+        isAvailable: true,
+        hourlyRate: 499,
+        specialties: ['Home Gardening', 'Plant Care'],
+      },
+      services,
+      bookings,
+      upcomingAppointments,
+      history,
+    });
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const updateGardenerSettings = async (req, res, next) => {
@@ -335,11 +396,16 @@ export const updateGardenerSettings = async (req, res, next) => {
 
 export const getAdminDashboard = async (_req, res, next) => {
   try {
-    const [users, products, orders] = await Promise.all([
+    const [users, products, orders, bookings] = await Promise.all([
       User.find().sort({ createdAt: -1 }),
       Product.find().populate('vendor', 'name email').sort({ createdAt: -1 }),
       Order.find()
         .populate('customer', 'name email')
+        .sort({ createdAt: -1 })
+        .limit(50),
+      Booking.find()
+        .populate('customer', 'name email')
+        .populate('gardener', 'name email')
         .sort({ createdAt: -1 })
         .limit(50),
     ]);
@@ -355,14 +421,49 @@ export const getAdminDashboard = async (_req, res, next) => {
         totalGardeners: gardeners.length,
         totalProducts: products.length,
         totalOrders: orders.length,
-        totalBookings: 0,
+        totalBookings: bookings.length,
+        pendingBookings: bookings.filter((b) => b.bookingStatus === 'Pending')
+          .length,
+        confirmedBookings: bookings.filter(
+          (b) => b.bookingStatus === 'Confirmed'
+        ).length,
+        cancelledBookings: bookings.filter(
+          (b) => b.bookingStatus === 'Cancelled'
+        ).length,
         pendingVendorApprovals: vendors.filter((v) => !v.isApproved).length,
         pendingGardenerApprovals: gardeners.filter((g) => !g.isApproved).length,
       },
       users: users.map(sanitizeUser),
       products,
       orders,
-      bookings: [],
+      bookings,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getAdminBookings = async (req, res, next) => {
+  try {
+    const { status } = req.query;
+    const filter = {};
+    if (
+      status &&
+      ['Pending', 'Confirmed', 'Rejected', 'Cancelled', 'Completed'].includes(
+        String(status)
+      )
+    ) {
+      filter.bookingStatus = String(status);
+    }
+
+    const bookings = await Booking.find(filter)
+      .populate('customer', 'name email')
+      .populate('gardener', 'name email')
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      status: 'success',
+      bookings,
     });
   } catch (error) {
     next(error);
