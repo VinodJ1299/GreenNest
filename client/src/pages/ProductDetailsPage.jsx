@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Sprout,
@@ -15,19 +15,23 @@ import {
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { fetchProductById } from '../services/productService';
+import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
 
-function ProductDetailsPage({
-  cartCount = 0,
-  onAddToCart,
-  apiStatus = 'checking',
-}) {
+function ProductDetailsPage({ cartCount = 0, apiStatus = 'checking' }) {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const { isAuthenticated, user } = useAuth();
+  const { addToCart } = useCart();
+
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notFound, setNotFound] = useState(false);
   const [quantity, setQuantity] = useState(1);
+  const [adding, setAdding] = useState(false);
   const [addedNotice, setAddedNotice] = useState(false);
+  const [cartActionError, setCartActionError] = useState('');
 
   const loadProduct = useCallback(async () => {
     setLoading(true);
@@ -68,12 +72,33 @@ function ProductDetailsPage({
     setQuantity((q) => Math.min(maxStock, q + 1));
   };
 
-  const handleAddToCart = () => {
-    if (isOutOfStock) return;
+  const handleAddToCart = async () => {
+    if (isOutOfStock || adding) return;
+    setCartActionError('');
+
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+
+    if (user?.role !== 'customer') {
+      setCartActionError('Only customer accounts can add items to the cart.');
+      return;
+    }
+
     const safeQty = Math.min(Math.max(1, quantity), maxStock);
-    onAddToCart?.(product, safeQty);
-    setAddedNotice(true);
-    setTimeout(() => setAddedNotice(false), 2500);
+    setAdding(true);
+    try {
+      await addToCart(product.id, safeQty);
+      setAddedNotice(true);
+      setTimeout(() => setAddedNotice(false), 2500);
+    } catch (err) {
+      setCartActionError(
+        err.response?.data?.message || 'Unable to add item to cart.'
+      );
+    } finally {
+      setAdding(false);
+    }
   };
 
   return (
@@ -229,17 +254,22 @@ function ProductDetailsPage({
                   <button
                     type="button"
                     onClick={handleAddToCart}
-                    disabled={isOutOfStock}
+                    disabled={isOutOfStock || adding}
                     className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3 rounded-md text-sm font-semibold transition-colors ${
                       isOutOfStock
                         ? 'bg-slate-100 text-ink/45 cursor-not-allowed border border-sage/30'
-                        : 'bg-forest text-white hover:bg-leaf'
+                        : 'bg-forest text-white hover:bg-leaf disabled:opacity-60'
                     }`}
                   >
-                    {addedNotice ? (
+                    {adding ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Adding to Cart...</span>
+                      </>
+                    ) : addedNotice ? (
                       <>
                         <Check className="w-4 h-4" />
-                        <span>Added to Cart Preview</span>
+                        <span>Added to Cart</span>
                       </>
                     ) : (
                       <>
@@ -251,12 +281,22 @@ function ProductDetailsPage({
                     )}
                   </button>
 
+                  {cartActionError && (
+                    <p className="text-xs text-red-700">{cartActionError}</p>
+                  )}
+
                   {addedNotice && (
-                    <p className="text-xs text-ink/70">
-                      Added {quantity} item(s) to your temporary cart preview.
-                      Full persistent cart &amp; checkout will be enabled in an
-                      upcoming phase.
-                    </p>
+                    <div className="flex items-center gap-3 text-xs text-forest">
+                      <span>
+                        Saved {quantity} item(s) to your persistent cart.
+                      </span>
+                      <Link
+                        to="/cart"
+                        className="font-semibold underline underline-offset-4 hover:text-leaf"
+                      >
+                        View Cart
+                      </Link>
+                    </div>
                   )}
                 </div>
               </div>

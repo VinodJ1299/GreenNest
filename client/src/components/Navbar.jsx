@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Sprout, Search, ShoppingBag, Menu, X, LogOut, User, LayoutDashboard } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
 import { getDashboardPathForUser } from '../routes/ProtectedRoute';
 
 const NAV_LINKS = [
@@ -13,12 +14,15 @@ const NAV_LINKS = [
   { label: 'Contact', to: '/contact' },
 ];
 
-function Navbar({ cartCount = 0 }) {
+function Navbar({ cartCount: propCartCount = 0 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const { user, isAuthenticated, logout } = useAuth();
+  const { cartCount: persistentCartCount, isCustomer } = useCart();
   const navigate = useNavigate();
+
+  const cartCount = isCustomer ? persistentCartCount : propCartCount;
 
   const handleLogout = async () => {
     await logout();

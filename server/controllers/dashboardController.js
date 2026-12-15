@@ -1,6 +1,7 @@
 import { validationResult } from 'express-validator';
 import User from '../models/User.js';
 import Product from '../models/Product.js';
+import Order from '../models/Order.js';
 
 const sanitizeUser = (user) => ({
   id: user._id,
@@ -20,18 +21,27 @@ const sanitizeUser = (user) => ({
 // Customer Dashboard APIs
 // ========================
 
-export const getCustomerDashboard = async (req, res) => {
-  return res.status(200).json({
-    status: 'success',
-    user: sanitizeUser(req.user),
-    stats: {
-      totalOrders: 0,
-      activeBookings: 0,
-      wishlistCount: 0,
-    },
-    recentOrders: [],
-    recentBookings: [],
-  });
+export const getCustomerDashboard = async (req, res, next) => {
+  try {
+    const [totalOrders, recentOrders] = await Promise.all([
+      Order.countDocuments({ customer: req.user._id }),
+      Order.find({ customer: req.user._id }).sort({ createdAt: -1 }).limit(5),
+    ]);
+
+    return res.status(200).json({
+      status: 'success',
+      user: sanitizeUser(req.user),
+      stats: {
+        totalOrders,
+        activeBookings: 0,
+        wishlistCount: 0,
+      },
+      recentOrders,
+      recentBookings: [],
+    });
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const updateCustomerProfile = async (req, res, next) => {
@@ -77,24 +87,71 @@ export const updateCustomerProfile = async (req, res, next) => {
 
 export const getVendorDashboard = async (req, res, next) => {
   try {
-    const products = await Product.find({ vendor: req.user._id }).sort({
-      createdAt: -1,
-    });
+    const vendorId = req.user._id.toString();
+    const [products, vendorOrdersRaw] = await Promise.all([
+      Product.find({ vendor: req.user._id }).sort({ createdAt: -1 }),
+      Order.find({ 'items.vendor': req.user._id }).sort({ createdAt: -1 }),
+    ]);
 
     const totalProducts = products.length;
     const activeProducts = products.filter((item) => item.isActive).length;
+
+    let pendingOrders = 0;
+    let completedOrders = 0;
+    let totalEarnings = 0;
+
+    const orders = vendorOrdersRaw.map((order) => {
+      const vendorItems = order.items.filter(
+        (item) => item.vendor.toString() === vendorId
+      );
+      const vendorSubtotal = vendorItems.reduce(
+        (sum, item) => sum + item.subtotal,
+        0
+      );
+      const statuses = vendorItems.map((i) => i.itemStatus);
+      let vendorStatus = 'Pending';
+      if (statuses.every((s) => s === 'Cancelled')) {
+        vendorStatus = 'Cancelled';
+      } else {
+        const active = statuses.filter((s) => s !== 'Cancelled');
+        if (active.every((s) => s === 'Delivered')) {
+          vendorStatus = 'Delivered';
+          completedOrders += 1;
+          totalEarnings += vendorSubtotal;
+        } else {
+          if (active.some((s) => s === 'Shipped' || s === 'Delivered')) {
+            vendorStatus = 'Shipped';
+          } else if (active.some((s) => s === 'Confirmed')) {
+            vendorStatus = 'Confirmed';
+          }
+          pendingOrders += 1;
+        }
+      }
+
+      return {
+        _id: order._id,
+        orderNumber: order.orderNumber,
+        createdAt: order.createdAt,
+        shippingAddress: order.shippingAddress,
+        paymentMethod: order.paymentMethod,
+        paymentStatus: order.paymentStatus,
+        vendorStatus,
+        vendorSubtotal,
+        items: vendorItems,
+      };
+    });
 
     return res.status(200).json({
       status: 'success',
       stats: {
         totalProducts,
         activeProducts,
-        pendingOrders: 0,
-        completedOrders: 0,
-        totalEarnings: 0,
+        pendingOrders,
+        completedOrders,
+        totalEarnings,
       },
       products,
-      orders: [],
+      orders,
     });
   } catch (error) {
     next(error);
@@ -278,9 +335,13 @@ export const updateGardenerSettings = async (req, res, next) => {
 
 export const getAdminDashboard = async (_req, res, next) => {
   try {
-    const [users, products] = await Promise.all([
+    const [users, products, orders] = await Promise.all([
       User.find().sort({ createdAt: -1 }),
       Product.find().populate('vendor', 'name email').sort({ createdAt: -1 }),
+      Order.find()
+        .populate('customer', 'name email')
+        .sort({ createdAt: -1 })
+        .limit(50),
     ]);
 
     const vendors = users.filter((u) => u.role === 'vendor');
@@ -293,15 +354,41 @@ export const getAdminDashboard = async (_req, res, next) => {
         totalVendors: vendors.length,
         totalGardeners: gardeners.length,
         totalProducts: products.length,
-        totalOrders: 0,
+        totalOrders: orders.length,
         totalBookings: 0,
         pendingVendorApprovals: vendors.filter((v) => !v.isApproved).length,
         pendingGardenerApprovals: gardeners.filter((g) => !g.isApproved).length,
       },
       users: users.map(sanitizeUser),
       products,
-      orders: [],
+      orders,
       bookings: [],
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getAdminOrders = async (req, res, next) => {
+  try {
+    const { status } = req.query;
+    const filter = {};
+    if (
+      status &&
+      ['Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'].includes(
+        String(status)
+      )
+    ) {
+      filter.orderStatus = String(status);
+    }
+
+    const orders = await Order.find(filter)
+      .populate('customer', 'name email')
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      status: 'success',
+      orders,
     });
   } catch (error) {
     next(error);

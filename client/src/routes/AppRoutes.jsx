@@ -3,6 +3,10 @@ import { Routes, Route } from 'react-router-dom';
 import HomePage from '../pages/HomePage';
 import ShopPage from '../pages/ShopPage';
 import ProductDetailsPage from '../pages/ProductDetailsPage';
+import CartPage from '../pages/CartPage';
+import CheckoutPage from '../pages/CheckoutPage';
+import OrderHistoryPage from '../pages/OrderHistoryPage';
+import OrderDetailsPage from '../pages/OrderDetailsPage';
 import LoginPage from '../pages/LoginPage';
 import RegisterPage from '../pages/RegisterPage';
 import PlaceholderPage from '../pages/PlaceholderPage';
@@ -115,15 +119,29 @@ function AppRoutes() {
         path="/register"
         element={<RegisterPage cartCount={cartCount} apiStatus={apiStatus} />}
       />
+      <Route path="/cart" element={<CartPage apiStatus={apiStatus} />} />
       <Route
-        path="/cart"
+        path="/checkout"
         element={
-          <PlaceholderPage
-            title="Your Shopping Cart"
-            description={`You currently have ${cartCount} preview item(s) selected. Full cart and checkout functionality will be implemented in a future phase.`}
-            cartCount={cartCount}
-            apiStatus={apiStatus}
-          />
+          <ProtectedRoute allowedRoles={['customer']} apiStatus={apiStatus}>
+            <CheckoutPage apiStatus={apiStatus} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/orders"
+        element={
+          <ProtectedRoute allowedRoles={['customer']} apiStatus={apiStatus}>
+            <OrderHistoryPage apiStatus={apiStatus} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/orders/:id"
+        element={
+          <ProtectedRoute allowedRoles={['customer']} apiStatus={apiStatus}>
+            <OrderDetailsPage apiStatus={apiStatus} />
+          </ProtectedRoute>
         }
       />
       <Route

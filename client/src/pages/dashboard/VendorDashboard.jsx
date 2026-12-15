@@ -21,6 +21,7 @@ import {
   updateVendorProduct,
   deleteVendorProduct,
 } from '../../services/dashboardService';
+import { updateVendorOrderStatus } from '../../services/orderService';
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -165,6 +166,20 @@ function VendorDashboard() {
       setFeedback({
         type: 'error',
         text: err.response?.data?.message || 'Failed to delete product.',
+      });
+    }
+  };
+
+  const handleOrderStatusChange = async (orderId, nextStatus) => {
+    setFeedback(null);
+    try {
+      const res = await updateVendorOrderStatus(orderId, nextStatus);
+      setFeedback({ type: 'success', text: res.message });
+      await loadVendorData();
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err.response?.data?.message || 'Unable to update order status.',
       });
     }
   };
@@ -534,14 +549,106 @@ function VendorDashboard() {
               </h2>
               <DashboardTable
                 columns={[
-                  { key: 'orderId', label: 'Order ID' },
-                  { key: 'customer', label: 'Customer' },
-                  { key: 'total', label: 'Total (INR)' },
-                  { key: 'status', label: 'Status' },
+                  { key: 'orderNumber', label: 'Order #' },
+                  {
+                    key: 'customer',
+                    label: 'Customer',
+                    render: (row) => row.shippingAddress?.fullName || 'Customer',
+                  },
+                  {
+                    key: 'items',
+                    label: 'Your Items',
+                    render: (row) =>
+                      row.items
+                        ?.map((i) => `${i.productName} (x${i.quantity})`)
+                        .join(', '),
+                  },
+                  {
+                    key: 'vendorSubtotal',
+                    label: 'Subtotal',
+                    render: (row) =>
+                      `₹${Number(row.vendorSubtotal).toLocaleString('en-IN')}`,
+                  },
+                  {
+                    key: 'vendorStatus',
+                    label: 'Status',
+                    render: (row) => (
+                      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-cream border border-sage/40 text-forest">
+                        {row.vendorStatus}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: 'actions',
+                    label: 'Fulfillment',
+                    render: (row) => (
+                      <div className="flex flex-wrap gap-1.5">
+                        {row.vendorStatus === 'Pending' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleOrderStatusChange(row._id, 'Confirmed')
+                              }
+                              className="px-2.5 py-1 rounded bg-forest text-white text-xs font-medium hover:bg-leaf"
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleOrderStatusChange(row._id, 'Cancelled')
+                              }
+                              className="px-2.5 py-1 rounded border border-red-200 text-red-700 text-xs font-medium hover:bg-red-50"
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        )}
+                        {row.vendorStatus === 'Confirmed' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleOrderStatusChange(row._id, 'Shipped')
+                              }
+                              className="px-2.5 py-1 rounded bg-forest text-white text-xs font-medium hover:bg-leaf"
+                            >
+                              Mark Shipped
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleOrderStatusChange(row._id, 'Cancelled')
+                              }
+                              className="px-2.5 py-1 rounded border border-red-200 text-red-700 text-xs font-medium hover:bg-red-50"
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        )}
+                        {row.vendorStatus === 'Shipped' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleOrderStatusChange(row._id, 'Delivered')
+                            }
+                            className="px-2.5 py-1 rounded bg-leaf text-white text-xs font-medium hover:bg-forest"
+                          >
+                            Mark Delivered
+                          </button>
+                        )}
+                        {(row.vendorStatus === 'Delivered' ||
+                          row.vendorStatus === 'Cancelled') && (
+                          <span className="text-xs text-ink/50">Closed</span>
+                        )}
+                      </div>
+                    ),
+                  },
                 ]}
                 data={dashboardData?.orders || []}
                 emptyTitle="No vendor orders yet"
-                emptyDescription="Incoming customer orders for your nursery products will appear here once the ordering system is enabled."
+                emptyDescription="Incoming customer orders for your nursery products will appear here."
               />
             </div>
           )}

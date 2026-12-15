@@ -1,18 +1,50 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ShoppingBag, Star, Check, Sprout } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
 
 function ProductCard({ product, onAddToCart }) {
   const [added, setAdded] = useState(false);
+  const [errorText, setErrorText] = useState('');
+  const [adding, setAdding] = useState(false);
+  const { isAuthenticated, user } = useAuth();
+  const { addToCart } = useCart();
+  const navigate = useNavigate();
 
   const productId = product.id || product._id;
+  const isMongoProduct = Boolean(productId && /^[0-9a-fA-F]{24}$/.test(String(productId)));
   const imageSrc = product.imageUrl || product.image || '';
   const descriptionText = product.description || product.shortDescription || '';
   const hasStockField = typeof product.stock === 'number';
   const isOutOfStock = hasStockField && product.stock <= 0;
 
-  const handleAdd = () => {
-    if (isOutOfStock) return;
+  const handleAdd = async () => {
+    if (isOutOfStock || adding) return;
+    setErrorText('');
+
+    if (isMongoProduct) {
+      if (!isAuthenticated) {
+        navigate('/login');
+        return;
+      }
+      if (user?.role !== 'customer') {
+        setErrorText('Customer account required to use cart.');
+        return;
+      }
+      setAdding(true);
+      try {
+        await addToCart(productId, 1);
+        setAdded(true);
+        setTimeout(() => setAdded(false), 1200);
+      } catch (err) {
+        setErrorText(err.response?.data?.message || 'Unable to add to cart.');
+      } finally {
+        setAdding(false);
+      }
+      return;
+    }
+
     onAddToCart?.(product, 1);
     setAdded(true);
     setTimeout(() => setAdded(false), 1200);
@@ -103,17 +135,19 @@ function ProductCard({ product, onAddToCart }) {
           <button
             type="button"
             onClick={handleAdd}
-            disabled={isOutOfStock}
+            disabled={isOutOfStock || adding}
             className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium transition-colors ${
               isOutOfStock
                 ? 'bg-slate-100 text-ink/45 cursor-not-allowed border border-sage/30'
                 : added
                 ? 'bg-leaf text-white'
-                : 'bg-forest text-white hover:bg-leaf'
+                : 'bg-forest text-white hover:bg-leaf disabled:opacity-60'
             }`}
           >
             {isOutOfStock ? (
               <span>Out of Stock</span>
+            ) : adding ? (
+              <span>Adding...</span>
             ) : added ? (
               <>
                 <Check className="w-4 h-4" />
@@ -126,6 +160,10 @@ function ProductCard({ product, onAddToCart }) {
               </>
             )}
           </button>
+
+          {errorText && (
+            <p className="text-xs text-red-700 text-center">{errorText}</p>
+          )}
         </div>
       </div>
     </article>

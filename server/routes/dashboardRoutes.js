@@ -17,6 +17,7 @@ import {
   getGardenerDashboard,
   updateGardenerSettings,
   getAdminDashboard,
+  getAdminOrders,
   updateUserApproval,
   updateUserStatus,
   adminDeleteProduct,
@@ -142,6 +143,7 @@ router.patch(
 
 // Admin routes
 router.get('/admin', requireAdmin, getAdminDashboard);
+router.get('/admin/orders', requireAdmin, getAdminOrders);
 router.patch('/admin/users/:id/approval', requireAdmin, updateUserApproval);
 router.patch('/admin/users/:id/status', requireAdmin, updateUserStatus);
 router.delete('/admin/products/:id', requireAdmin, adminDeleteProduct);

@@ -116,10 +116,41 @@ function CustomerDashboard() {
   };
 
   const orderColumns = [
-    { key: 'orderId', label: 'Order ID' },
-    { key: 'date', label: 'Date' },
-    { key: 'total', label: 'Total (INR)' },
-    { key: 'status', label: 'Status' },
+    {
+      key: 'orderNumber',
+      label: 'Order',
+      render: (row) => (
+        <Link
+          to={`/orders/${row._id}`}
+          className="font-semibold text-forest hover:text-leaf underline underline-offset-4"
+        >
+          {row.orderNumber}
+        </Link>
+      ),
+    },
+    {
+      key: 'createdAt',
+      label: 'Date',
+      render: (row) =>
+        new Date(row.createdAt).toLocaleDateString('en-IN', {
+          day: 'numeric',
+          month: 'short',
+        }),
+    },
+    {
+      key: 'totalAmount',
+      label: 'Total',
+      render: (row) => `₹${Number(row.totalAmount).toLocaleString('en-IN')}`,
+    },
+    {
+      key: 'orderStatus',
+      label: 'Status',
+      render: (row) => (
+        <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-cream border border-sage/40 text-forest">
+          {row.orderStatus}
+        </span>
+      ),
+    },
   ];
 
   const bookingColumns = [

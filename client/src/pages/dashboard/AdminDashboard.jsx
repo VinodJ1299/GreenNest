@@ -22,6 +22,7 @@ import {
   updateUserStatus,
   adminDeleteProduct,
 } from '../../services/dashboardService';
+import { fetchAdminOrders } from '../../services/orderService';
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -38,6 +39,8 @@ function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState(null);
+  const [orderStatusFilter, setOrderStatusFilter] = useState('');
+  const [filteredOrders, setFilteredOrders] = useState(null);
 
   const loadAdminData = useCallback(async () => {
     try {
@@ -95,6 +98,19 @@ function AdminDashboard() {
       setFeedback({
         type: 'error',
         text: err.response?.data?.message || 'Failed to delete product.',
+      });
+    }
+  };
+
+  const handleOrderFilterChange = async (status) => {
+    setOrderStatusFilter(status);
+    try {
+      const res = await fetchAdminOrders(status);
+      setFilteredOrders(res.orders || []);
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err.response?.data?.message || 'Failed to filter orders.',
       });
     }
   };
@@ -300,7 +316,6 @@ function AdminDashboard() {
                 <StatCard
                   label="Total Orders"
                   value={stats.totalOrders}
-                  subtitle="Orders module upcoming"
                   icon={ShoppingCart}
                 />
                 <StatCard
@@ -391,20 +406,63 @@ function AdminDashboard() {
           )}
 
           {activeTab === 'monitoring' && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="space-y-6">
               <div className="space-y-3">
-                <h2 className="text-lg font-semibold text-forest">
-                  Order Monitoring
-                </h2>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <h2 className="text-lg font-semibold text-forest">
+                    Order Monitoring
+                  </h2>
+                  <select
+                    value={orderStatusFilter}
+                    onChange={(e) => handleOrderFilterChange(e.target.value)}
+                    aria-label="Filter orders by status"
+                    className="px-3 py-1.5 rounded-md border border-sage/60 bg-white text-xs font-medium text-forest focus:outline-none focus:border-forest self-start sm:self-auto"
+                  >
+                    <option value="">All Statuses</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Confirmed">Confirmed</option>
+                    <option value="Shipped">Shipped</option>
+                    <option value="Delivered">Delivered</option>
+                    <option value="Cancelled">Cancelled</option>
+                  </select>
+                </div>
                 <DashboardTable
                   columns={[
-                    { key: 'orderId', label: 'Order ID' },
-                    { key: 'customer', label: 'Customer' },
-                    { key: 'status', label: 'Status' },
+                    { key: 'orderNumber', label: 'Order #' },
+                    {
+                      key: 'customer',
+                      label: 'Customer',
+                      render: (row) => row.customer?.name || 'Customer',
+                    },
+                    {
+                      key: 'totalAmount',
+                      label: 'Amount',
+                      render: (row) =>
+                        `₹${Number(row.totalAmount).toLocaleString('en-IN')}`,
+                    },
+                    {
+                      key: 'paymentStatus',
+                      label: 'Payment',
+                      render: (row) =>
+                        `${row.paymentMethod} (${row.paymentStatus})`,
+                    },
+                    {
+                      key: 'orderStatus',
+                      label: 'Status',
+                      render: (row) => (
+                        <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-cream border border-sage/40 text-forest">
+                          {row.orderStatus}
+                        </span>
+                      ),
+                    },
                   ]}
-                  data={dashboardData?.orders || []}
-                  emptyTitle="No orders to monitor"
-                  emptyDescription="Platform order monitoring will activate once checkout is implemented."
+                  data={
+                    filteredOrders !== null
+                      ? filteredOrders
+                      : dashboardData?.orders || []
+                  }
+                  emptyTitle="No orders found"
+                  emptyDescription="Customer orders placed on GreenNest will appear here."
                 />
               </div>
 
