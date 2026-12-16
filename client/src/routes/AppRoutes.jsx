@@ -16,6 +16,7 @@ import ProfilePage from '../pages/ProfilePage';
 import AddressManagementPage from '../pages/AddressManagementPage';
 import AccountSettingsPage from '../pages/AccountSettingsPage';
 import NotificationsPage from '../pages/NotificationsPage';
+import MyReviewsPage from '../pages/MyReviewsPage';
 import LoginPage from '../pages/LoginPage';
 import RegisterPage from '../pages/RegisterPage';
 import PlaceholderPage from '../pages/PlaceholderPage';
@@ -204,6 +205,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute apiStatus={apiStatus}>
             <NotificationsPage apiStatus={apiStatus} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/my-reviews"
+        element={
+          <ProtectedRoute allowedRoles={['customer']} apiStatus={apiStatus}>
+            <MyReviewsPage apiStatus={apiStatus} />
           </ProtectedRoute>
         }
       />

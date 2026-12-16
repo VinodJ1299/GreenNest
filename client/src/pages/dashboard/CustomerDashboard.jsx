@@ -246,6 +246,12 @@ function CustomerDashboard() {
                     My Bookings
                   </Link>
                   <Link
+                    to="/my-reviews"
+                    className="px-4 py-2 rounded-md border border-forest/30 text-forest text-sm font-medium hover:bg-cream transition-colors"
+                  >
+                    My Reviews
+                  </Link>
+                  <Link
                     to="/profile"
                     className="px-4 py-2 rounded-md border border-forest/30 text-forest text-sm font-medium hover:bg-cream transition-colors"
                   >

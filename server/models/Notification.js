@@ -14,6 +14,8 @@ export const NOTIFICATION_TYPES = [
   'vendor_approved',
   'gardener_approved',
   'account_status_changed',
+  'review_submitted',
+  'review_moderated',
 ];
 
 const notificationSchema = new mongoose.Schema(
@@ -42,7 +44,7 @@ const notificationSchema = new mongoose.Schema(
     },
     relatedEntityType: {
       type: String,
-      enum: ['order', 'booking', 'account', ''],
+      enum: ['order', 'booking', 'account', 'review', ''],
       default: '',
     },
     relatedEntityId: {

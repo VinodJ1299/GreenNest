@@ -16,6 +16,14 @@ import {
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { fetchProductById } from '../services/productService';
+import {
+  fetchProductReviews,
+  checkReviewEligibility,
+  submitProductReview,
+} from '../services/reviewService';
+import RatingSummary from '../components/reviews/RatingSummary';
+import ReviewList from '../components/reviews/ReviewList';
+import ReviewForm from '../components/reviews/ReviewForm';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
@@ -35,6 +43,12 @@ function ProductDetailsPage({ cartCount = 0, apiStatus = 'checking' }) {
   const [adding, setAdding] = useState(false);
   const [addedNotice, setAddedNotice] = useState(false);
   const [cartActionError, setCartActionError] = useState('');
+
+  const [reviews, setReviews] = useState([]);
+  const [reviewSummary, setReviewSummary] = useState(null);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [reviewsError, setReviewsError] = useState('');
+  const [eligibility, setEligibility] = useState({ eligible: false, eligibleOrderId: null });
 
   const loadProduct = useCallback(async () => {
     setLoading(true);
@@ -60,9 +74,61 @@ function ProductDetailsPage({ cartCount = 0, apiStatus = 'checking' }) {
     }
   }, [id]);
 
+  const loadReviews = useCallback(async () => {
+    setReviewsLoading(true);
+    setReviewsError('');
+    try {
+      const data = await fetchProductReviews(id);
+      setReviews(data.reviews || []);
+      setReviewSummary(data.summary || null);
+    } catch (err) {
+      setReviewsError(
+        err.response?.data?.message || 'Unable to load product reviews.'
+      );
+    } finally {
+      setReviewsLoading(false);
+    }
+  }, [id]);
+
   useEffect(() => {
     loadProduct();
-  }, [loadProduct]);
+    loadReviews();
+  }, [loadProduct, loadReviews]);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (!isAuthenticated || user?.role !== 'customer') {
+      setEligibility({ eligible: false, eligibleOrderId: null });
+      return;
+    }
+    checkReviewEligibility('product', id)
+      .then((data) => {
+        if (isMounted) {
+          setEligibility({
+            eligible: Boolean(data.eligible),
+            eligibleOrderId: data.eligibleOrderId || null,
+          });
+        }
+      })
+      .catch(() => {
+        if (isMounted) setEligibility({ eligible: false, eligibleOrderId: null });
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [id, isAuthenticated, user?.role]);
+
+  const handleSubmitReview = async ({ rating, title, comment }) => {
+    await submitProductReview({
+      productId: id,
+      orderId: eligibility.eligibleOrderId,
+      rating,
+      title,
+      comment,
+    });
+    setEligibility({ eligible: false, eligibleOrderId: null });
+    await loadReviews();
+  };
 
   const isOutOfStock = !product || product.stock <= 0;
   const maxStock = product?.stock || 0;
@@ -156,6 +222,7 @@ function ProductDetailsPage({ cartCount = 0, apiStatus = 'checking' }) {
               </button>
             </div>
           ) : (
+            <>
             <div className="bg-white border border-sage/35 rounded-xl p-6 sm:p-8 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
               {/* Product Image */}
               <div className="lg:col-span-6">
@@ -347,6 +414,45 @@ function ProductDetailsPage({ cartCount = 0, apiStatus = 'checking' }) {
                 </div>
               </div>
             </div>
+
+            {/* Verified Customer Reviews */}
+            <section className="mt-10 space-y-6">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-semibold text-forest">
+                  Customer Reviews &amp; Ratings
+                </h2>
+                <p className="text-sm text-ink/70 mt-1">
+                  Feedback from verified GreenNest customers who received this product.
+                </p>
+              </div>
+
+              {reviewsLoading ? (
+                <div className="bg-white border border-sage/35 rounded-xl p-8 flex items-center justify-center gap-2 text-sm text-ink/70">
+                  <Loader2 className="w-4 h-4 animate-spin text-forest" />
+                  <span>Loading reviews...</span>
+                </div>
+              ) : reviewsError ? (
+                <div className="bg-red-50 border border-red-200 rounded-xl p-5 text-sm text-red-700">
+                  {reviewsError}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                  <div className="lg:col-span-4 space-y-5">
+                    <RatingSummary summary={reviewSummary} />
+                    {eligibility.eligible && (
+                      <ReviewForm
+                        onSubmit={handleSubmitReview}
+                        submitLabel="Submit Product Review"
+                      />
+                    )}
+                  </div>
+                  <div className="lg:col-span-8">
+                    <ReviewList reviews={reviews} typeLabel="Purchase" />
+                  </div>
+                </div>
+              )}
+            </section>
+            </>
           )}
         </div>
       </main>

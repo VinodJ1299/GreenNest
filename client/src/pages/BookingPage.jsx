@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -15,6 +15,14 @@ import Footer from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
 import { fetchServiceById } from '../services/serviceService';
 import { createBooking } from '../services/bookingService';
+import {
+  fetchServiceReviews,
+  checkReviewEligibility,
+  submitServiceReview,
+} from '../services/reviewService';
+import RatingSummary from '../components/reviews/RatingSummary';
+import ReviewList from '../components/reviews/ReviewList';
+import ReviewForm from '../components/reviews/ReviewForm';
 
 const TIME_SLOTS = ['09:00 AM', '11:00 AM', '02:00 PM', '04:00 PM'];
 
@@ -45,6 +53,67 @@ function BookingPage({ apiStatus = 'checking' }) {
   });
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+
+  const [reviews, setReviews] = useState([]);
+  const [reviewSummary, setReviewSummary] = useState(null);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [reviewsError, setReviewsError] = useState('');
+  const [eligibility, setEligibility] = useState({ eligible: false, eligibleBookingId: null });
+
+  const loadReviews = useCallback(async () => {
+    setReviewsLoading(true);
+    setReviewsError('');
+    try {
+      const data = await fetchServiceReviews(id);
+      setReviews(data.reviews || []);
+      setReviewSummary(data.summary || null);
+    } catch (err) {
+      setReviewsError(
+        err.response?.data?.message || 'Unable to load service reviews.'
+      );
+    } finally {
+      setReviewsLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    loadReviews();
+  }, [loadReviews]);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (!user || user.role !== 'customer') {
+      setEligibility({ eligible: false, eligibleBookingId: null });
+      return;
+    }
+    checkReviewEligibility('service', id)
+      .then((data) => {
+        if (isMounted) {
+          setEligibility({
+            eligible: Boolean(data.eligible),
+            eligibleBookingId: data.eligibleBookingId || null,
+          });
+        }
+      })
+      .catch(() => {
+        if (isMounted) setEligibility({ eligible: false, eligibleBookingId: null });
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [id, user]);
+
+  const handleSubmitReview = async ({ rating, title, comment }) => {
+    await submitServiceReview({
+      serviceId: id,
+      bookingId: eligibility.eligibleBookingId,
+      rating,
+      title,
+      comment,
+    });
+    setEligibility({ eligible: false, eligibleBookingId: null });
+    await loadReviews();
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -161,6 +230,7 @@ function BookingPage({ apiStatus = 'checking' }) {
               </Link>
             </div>
           ) : (
+            <>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               {/* Booking Form */}
               <form
@@ -396,6 +466,45 @@ function BookingPage({ apiStatus = 'checking' }) {
                 </div>
               </aside>
             </div>
+
+            {/* Verified Service Reviews */}
+            <section className="mt-10 space-y-6">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-semibold text-forest">
+                  Customer Reviews &amp; Ratings
+                </h2>
+                <p className="text-sm text-ink/70 mt-1">
+                  Verified feedback from customers who completed this gardening service.
+                </p>
+              </div>
+
+              {reviewsLoading ? (
+                <div className="bg-white border border-sage/35 rounded-xl p-8 flex items-center justify-center gap-2 text-sm text-ink/70">
+                  <Loader2 className="w-4 h-4 animate-spin text-forest" />
+                  <span>Loading reviews...</span>
+                </div>
+              ) : reviewsError ? (
+                <div className="bg-red-50 border border-red-200 rounded-xl p-5 text-sm text-red-700">
+                  {reviewsError}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                  <div className="lg:col-span-4 space-y-5">
+                    <RatingSummary summary={reviewSummary} />
+                    {eligibility.eligible && (
+                      <ReviewForm
+                        onSubmit={handleSubmitReview}
+                        submitLabel="Submit Service Review"
+                      />
+                    )}
+                  </div>
+                  <div className="lg:col-span-8">
+                    <ReviewList reviews={reviews} typeLabel="Service" />
+                  </div>
+                </div>
+              )}
+            </section>
+            </>
           )}
         </div>
       </main>

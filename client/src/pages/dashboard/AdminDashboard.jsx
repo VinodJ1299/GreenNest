@@ -12,6 +12,7 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
+  Star,
 } from 'lucide-react';
 import DashboardLayout from '../../components/dashboard/DashboardLayout';
 import StatCard from '../../components/dashboard/StatCard';
@@ -24,6 +25,11 @@ import {
 } from '../../services/dashboardService';
 import { fetchAdminOrders } from '../../services/orderService';
 import { fetchAdminBookings } from '../../services/bookingService';
+import {
+  fetchAdminReviews,
+  moderateAdminReview,
+  deleteAdminReview,
+} from '../../services/reviewService';
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -32,6 +38,7 @@ const NAV_ITEMS = [
   { id: 'gardeners', label: 'Gardener Management', icon: Sprout },
   { id: 'products', label: 'Product Management', icon: Package },
   { id: 'monitoring', label: 'Orders & Bookings', icon: ShoppingCart },
+  { id: 'reviews', label: 'Review Moderation', icon: Star },
 ];
 
 function AdminDashboard() {
@@ -47,6 +54,11 @@ function AdminDashboard() {
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('');
   const [confirmKey, setConfirmKey] = useState(null);
+  const [reviews, setReviews] = useState([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewTypeFilter, setReviewTypeFilter] = useState('');
+  const [reviewSearch, setReviewSearch] = useState('');
+  const [reviewConfirmId, setReviewConfirmId] = useState(null);
 
   const loadAdminData = useCallback(async () => {
     try {
@@ -65,6 +77,63 @@ function AdminDashboard() {
   useEffect(() => {
     loadAdminData();
   }, [loadAdminData]);
+
+  const loadAdminReviews = useCallback(async (type = reviewTypeFilter, search = reviewSearch) => {
+    setReviewsLoading(true);
+    try {
+      const params = {};
+      if (type) params.type = type;
+      if (search.trim()) params.search = search.trim();
+      const data = await fetchAdminReviews(params);
+      setReviews(data.reviews || []);
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err.response?.data?.message || 'Failed to load reviews.',
+      });
+    } finally {
+      setReviewsLoading(false);
+    }
+  }, [reviewTypeFilter, reviewSearch]);
+
+  useEffect(() => {
+    if (activeTab === 'reviews') {
+      loadAdminReviews();
+    }
+  }, [activeTab, loadAdminReviews]);
+
+  const handleToggleReviewPublish = async (review) => {
+    setFeedback(null);
+    try {
+      const nextPublished = !review.isPublished;
+      const res = await moderateAdminReview(review.id, {
+        isPublished: nextPublished,
+        moderationNote: nextPublished ? '' : 'Unpublished by administrator',
+      });
+      setFeedback({ type: 'success', text: res.message || 'Review updated.' });
+      await loadAdminReviews();
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err.response?.data?.message || 'Failed to update review.',
+      });
+    }
+  };
+
+  const handleDeleteReview = async (reviewId) => {
+    setFeedback(null);
+    try {
+      const res = await deleteAdminReview(reviewId);
+      setReviewConfirmId(null);
+      setFeedback({ type: 'success', text: res.message || 'Review deleted.' });
+      await loadAdminReviews();
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text: err.response?.data?.message || 'Failed to delete review.',
+      });
+    }
+  };
 
   const handleApprovalToggle = async (userId, nextApproved) => {
     setFeedback(null);
@@ -650,6 +719,164 @@ function AdminDashboard() {
                   emptyDescription="Customer gardening service bookings will appear here."
                 />
               </div>
+            </div>
+          )}
+
+          {activeTab === 'reviews' && (
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-forest">
+                    Customer Review Moderation
+                  </h2>
+                  <p className="text-xs text-ink/65">
+                    Publish, unpublish, or remove inappropriate customer reviews.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="search"
+                    value={reviewSearch}
+                    onChange={(e) => setReviewSearch(e.target.value)}
+                    placeholder="Search reviewer or text..."
+                    aria-label="Search reviews"
+                    className="px-3 py-1.5 rounded-md border border-sage/60 bg-white text-xs text-forest focus:outline-none focus:border-forest"
+                  />
+                  <select
+                    value={reviewTypeFilter}
+                    onChange={(e) => setReviewTypeFilter(e.target.value)}
+                    aria-label="Filter reviews by type"
+                    className="px-3 py-1.5 rounded-md border border-sage/60 bg-white text-xs font-medium text-forest focus:outline-none focus:border-forest"
+                  >
+                    <option value="">All Types</option>
+                    <option value="product">Products</option>
+                    <option value="service">Services</option>
+                  </select>
+                </div>
+              </div>
+
+              {reviewsLoading ? (
+                <div className="bg-white border border-sage/35 rounded-xl p-10 flex items-center justify-center gap-2 text-sm text-forest">
+                  <Loader2 className="w-4 h-4 animate-spin text-leaf" />
+                  <span>Loading reviews...</span>
+                </div>
+              ) : (
+                <DashboardTable
+                  columns={[
+                    {
+                      key: 'target',
+                      label: 'Item',
+                      render: (row) => (
+                        <div>
+                          <span className="text-[10px] font-semibold uppercase tracking-wide text-leaf">
+                            {row.reviewType}
+                          </span>
+                          <p className="text-sm font-medium text-forest">
+                            {row.product?.name || row.gardeningService?.name || 'Item'}
+                          </p>
+                        </div>
+                      ),
+                    },
+                    {
+                      key: 'customer',
+                      label: 'Reviewer',
+                      render: (row) => (
+                        <div>
+                          <p className="text-sm font-medium text-forest">
+                            {row.customer?.name || 'Customer'}
+                          </p>
+                          <p className="text-xs text-ink/60">
+                            {row.customer?.email || ''}
+                          </p>
+                        </div>
+                      ),
+                    },
+                    {
+                      key: 'rating',
+                      label: 'Rating',
+                      render: (row) => (
+                        <span className="font-semibold text-forest">
+                          {row.rating} / 5
+                        </span>
+                      ),
+                    },
+                    {
+                      key: 'comment',
+                      label: 'Review',
+                      render: (row) => (
+                        <div className="max-w-xs">
+                          <p className="text-xs font-semibold text-forest truncate">
+                            {row.title}
+                          </p>
+                          <p className="text-xs text-ink/75 line-clamp-2">
+                            {row.comment}
+                          </p>
+                        </div>
+                      ),
+                    },
+                    {
+                      key: 'isPublished',
+                      label: 'Status',
+                      render: (row) => (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+                            row.isPublished
+                              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                              : 'bg-amber-50 text-amber-800 border border-amber-200'
+                          }`}
+                        >
+                          {row.isPublished ? 'Published' : 'Unpublished'}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: 'actions',
+                      label: 'Actions',
+                      render: (row) => (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleReviewPublish(row)}
+                            className="px-2.5 py-1 rounded text-xs font-medium border border-forest/30 text-forest hover:bg-cream transition-colors"
+                          >
+                            {row.isPublished ? 'Unpublish' : 'Publish'}
+                          </button>
+                          {reviewConfirmId === row.id ? (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteReview(row.id)}
+                                className="px-2 py-1 rounded text-xs font-medium bg-red-600 text-white hover:bg-red-700"
+                              >
+                                Confirm
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setReviewConfirmId(null)}
+                                className="px-2 py-1 rounded text-xs font-medium border border-sage/50 text-ink/70"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setReviewConfirmId(row.id)}
+                              className="p-1.5 rounded text-red-600 hover:bg-red-50 transition-colors"
+                              aria-label="Delete review"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ),
+                    },
+                  ]}
+                  data={reviews}
+                  emptyTitle="No reviews found"
+                  emptyDescription="Customer reviews for products and gardening services will appear here."
+                />
+              )}
             </div>
           )}
         </div>
