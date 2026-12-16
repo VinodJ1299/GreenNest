@@ -11,6 +11,11 @@ import CartPage from '../pages/CartPage';
 import CheckoutPage from '../pages/CheckoutPage';
 import OrderHistoryPage from '../pages/OrderHistoryPage';
 import OrderDetailsPage from '../pages/OrderDetailsPage';
+import WishlistPage from '../pages/WishlistPage';
+import ProfilePage from '../pages/ProfilePage';
+import AddressManagementPage from '../pages/AddressManagementPage';
+import AccountSettingsPage from '../pages/AccountSettingsPage';
+import NotificationsPage from '../pages/NotificationsPage';
 import LoginPage from '../pages/LoginPage';
 import RegisterPage from '../pages/RegisterPage';
 import PlaceholderPage from '../pages/PlaceholderPage';
@@ -159,6 +164,46 @@ function AppRoutes() {
         element={
           <ProtectedRoute allowedRoles={['customer']} apiStatus={apiStatus}>
             <OrderDetailsPage apiStatus={apiStatus} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/wishlist"
+        element={
+          <ProtectedRoute allowedRoles={['customer']} apiStatus={apiStatus}>
+            <WishlistPage apiStatus={apiStatus} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/profile"
+        element={
+          <ProtectedRoute allowedRoles={['customer']} apiStatus={apiStatus}>
+            <ProfilePage apiStatus={apiStatus} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/addresses"
+        element={
+          <ProtectedRoute allowedRoles={['customer']} apiStatus={apiStatus}>
+            <AddressManagementPage apiStatus={apiStatus} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/account-settings"
+        element={
+          <ProtectedRoute allowedRoles={['customer']} apiStatus={apiStatus}>
+            <AccountSettingsPage apiStatus={apiStatus} />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/notifications"
+        element={
+          <ProtectedRoute apiStatus={apiStatus}>
+            <NotificationsPage apiStatus={apiStatus} />
           </ProtectedRoute>
         }
       />

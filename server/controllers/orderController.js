@@ -4,6 +4,10 @@ import { validationResult } from 'express-validator';
 import Cart from '../models/Cart.js';
 import Product from '../models/Product.js';
 import Order from '../models/Order.js';
+import {
+  createNotification,
+  createNotifications,
+} from '../services/notificationService.js';
 
 const FREE_DELIVERY_THRESHOLD = 999;
 const STANDARD_DELIVERY_CHARGE = 49;
@@ -184,6 +188,22 @@ export const placeOrder = async (req, res, next) => {
       await cart.save({ session });
     });
 
+    // Notify each vendor in the order (non-blocking, without exposing customer private details)
+    const uniqueVendorIds = [
+      ...new Set(createdOrder.items.map((item) => item.vendor.toString())),
+    ];
+    await createNotifications(
+      uniqueVendorIds.map((vendorId) => ({
+        recipient: vendorId,
+        type: 'order_placed',
+        title: 'New Order Received',
+        message: `Order ${createdOrder.orderNumber} includes your nursery item(s).`,
+        relatedEntityType: 'order',
+        relatedEntityId: createdOrder._id,
+        dedupeKey: `order_placed:${createdOrder._id}:${vendorId}`,
+      }))
+    );
+
     return res.status(201).json({
       status: 'success',
       message: 'Order placed successfully.',
@@ -327,6 +347,21 @@ export const cancelMyOrder = async (req, res, next) => {
       updatedOrder = order;
     });
 
+    const uniqueVendorIds = [
+      ...new Set(updatedOrder.items.map((item) => item.vendor.toString())),
+    ];
+    await createNotifications(
+      uniqueVendorIds.map((vendorId) => ({
+        recipient: vendorId,
+        type: 'order_cancelled',
+        title: 'Order Cancelled by Customer',
+        message: `Order ${updatedOrder.orderNumber} was cancelled by the customer.`,
+        relatedEntityType: 'order',
+        relatedEntityId: updatedOrder._id,
+        dedupeKey: `order_cancelled_cust:${updatedOrder._id}:${vendorId}`,
+      }))
+    );
+
     return res.status(200).json({
       status: 'success',
       message: 'Order cancelled and stock restored.',
@@ -465,11 +500,31 @@ export const updateVendorOrderStatus = async (req, res, next) => {
       await order.save({ session });
       responseOrder = {
         _id: order._id,
+        customer: order.customer,
         orderNumber: order.orderNumber,
         vendorStatus: computeOverallOrderStatus(vendorItems),
         items: vendorItems,
       };
     });
+
+    const typeMap = {
+      Confirmed: 'order_confirmed',
+      Shipped: 'order_shipped',
+      Delivered: 'order_delivered',
+      Cancelled: 'order_cancelled',
+    };
+    const notifType = typeMap[nextStatus];
+    if (notifType && responseOrder?.customer) {
+      await createNotification({
+        recipient: responseOrder.customer,
+        type: notifType,
+        title: `Order ${nextStatus}`,
+        message: `Your items in order ${responseOrder.orderNumber} were marked as ${nextStatus}.`,
+        relatedEntityType: 'order',
+        relatedEntityId: responseOrder._id,
+        dedupeKey: `${notifType}:${responseOrder._id}:${vendorId}`,
+      });
+    }
 
     return res.status(200).json({
       status: 'success',

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShoppingBag, Star, Check, Sprout } from 'lucide-react';
+import { ShoppingBag, Star, Check, Sprout, Heart } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useWishlist } from '../context/WishlistContext';
 
 function ProductCard({ product, onAddToCart }) {
   const [added, setAdded] = useState(false);
@@ -10,10 +11,12 @@ function ProductCard({ product, onAddToCart }) {
   const [adding, setAdding] = useState(false);
   const { isAuthenticated, user } = useAuth();
   const { addToCart } = useCart();
+  const { isInWishlist, toggleWishlist } = useWishlist();
   const navigate = useNavigate();
 
   const productId = product.id || product._id;
   const isMongoProduct = Boolean(productId && /^[0-9a-fA-F]{24}$/.test(String(productId)));
+  const wishlisted = isMongoProduct && isInWishlist(productId);
   const imageSrc = product.imageUrl || product.image || '';
   const descriptionText = product.description || product.shortDescription || '';
   const hasStockField = typeof product.stock === 'number';
@@ -50,6 +53,25 @@ function ProductCard({ product, onAddToCart }) {
     setTimeout(() => setAdded(false), 1200);
   };
 
+  const handleWishlistToggle = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isMongoProduct) return;
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+    if (user?.role !== 'customer') {
+      setErrorText('Customer account required for wishlist.');
+      return;
+    }
+    try {
+      await toggleWishlist(productId);
+    } catch (err) {
+      setErrorText(err.response?.data?.message || 'Unable to update wishlist.');
+    }
+  };
+
   return (
     <article className="group flex flex-col bg-white border border-sage/35 rounded-xl overflow-hidden hover:border-leaf/60 transition-colors">
       <Link
@@ -70,6 +92,23 @@ function ProductCard({ product, onAddToCart }) {
               {product.category}
             </span>
           </div>
+        )}
+
+        {isMongoProduct && (
+          <button
+            type="button"
+            onClick={handleWishlistToggle}
+            aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+            className={`absolute top-3 left-3 p-1.5 rounded-full border transition-colors ${
+              wishlisted
+                ? 'bg-white text-red-600 border-red-200'
+                : 'bg-white/90 text-forest border-sage/40 hover:text-red-600'
+            }`}
+          >
+            <Heart
+              className={`w-4 h-4 ${wishlisted ? 'fill-red-600' : ''}`}
+            />
+          </button>
         )}
 
         {hasStockField && (

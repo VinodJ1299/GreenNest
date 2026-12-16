@@ -31,3 +31,11 @@ export const getCurrentUser = async () => {
   const response = await api.get('/auth/me');
   return response.data;
 };
+
+/**
+ * Changes the authenticated user's password.
+ */
+export const changePassword = async (payload) => {
+  const response = await api.patch('/auth/change-password', payload);
+  return response.data;
+};

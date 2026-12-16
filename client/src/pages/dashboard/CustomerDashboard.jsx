@@ -226,7 +226,7 @@ function CustomerDashboard() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-2.5">
                   <Link
                     to="/shop"
                     className="px-4 py-2 rounded-md bg-forest text-white text-sm font-medium hover:bg-leaf transition-colors"
@@ -234,18 +234,35 @@ function CustomerDashboard() {
                     Browse Plants
                   </Link>
                   <Link
+                    to="/wishlist"
+                    className="px-4 py-2 rounded-md border border-forest/30 text-forest text-sm font-medium hover:bg-cream transition-colors"
+                  >
+                    Wishlist ({stats.wishlistCount || 0})
+                  </Link>
+                  <Link
                     to="/my-bookings"
                     className="px-4 py-2 rounded-md border border-forest/30 text-forest text-sm font-medium hover:bg-cream transition-colors"
                   >
                     My Bookings
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('settings')}
+                  <Link
+                    to="/profile"
                     className="px-4 py-2 rounded-md border border-forest/30 text-forest text-sm font-medium hover:bg-cream transition-colors"
                   >
-                    Edit Profile
-                  </button>
+                    Profile
+                  </Link>
+                  <Link
+                    to="/addresses"
+                    className="px-4 py-2 rounded-md border border-forest/30 text-forest text-sm font-medium hover:bg-cream transition-colors"
+                  >
+                    Addresses
+                  </Link>
+                  <Link
+                    to="/account-settings"
+                    className="px-4 py-2 rounded-md border border-forest/30 text-forest text-sm font-medium hover:bg-cream transition-colors"
+                  >
+                    Security
+                  </Link>
                 </div>
               </div>
 
@@ -258,16 +275,17 @@ function CustomerDashboard() {
                   icon={ShoppingBag}
                 />
                 <StatCard
+                  label="Saved in Wishlist"
+                  value={stats.wishlistCount || 0}
+                  subtitle="View saved plants"
+                  icon={Heart}
+                />
+                <StatCard
                   label="Total Bookings"
                   value={stats.totalBookings || 0}
                   subtitle={`${stats.pendingBookings || 0} pending · ${
                     stats.confirmedBookings || 0
                   } confirmed`}
-                  icon={Calendar}
-                />
-                <StatCard
-                  label="Pending Bookings"
-                  value={stats.pendingBookings || 0}
                   icon={Calendar}
                 />
                 <StatCard

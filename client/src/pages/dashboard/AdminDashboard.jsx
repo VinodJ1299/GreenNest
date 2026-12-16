@@ -44,6 +44,9 @@ function AdminDashboard() {
   const [filteredOrders, setFilteredOrders] = useState(null);
   const [bookingStatusFilter, setBookingStatusFilter] = useState('');
   const [filteredBookings, setFilteredBookings] = useState(null);
+  const [userSearch, setUserSearch] = useState('');
+  const [userRoleFilter, setUserRoleFilter] = useState('');
+  const [confirmKey, setConfirmKey] = useState(null);
 
   const loadAdminData = useCallback(async () => {
     try {
@@ -179,13 +182,39 @@ function AdminDashboard() {
       label: 'Actions',
       render: (row) =>
         row.role !== 'admin' ? (
-          <button
-            type="button"
-            onClick={() => handleStatusToggle(row.id, !row.isActive)}
-            className="px-3 py-1 rounded-md border border-sage/60 text-xs font-medium text-forest hover:bg-cream"
-          >
-            {row.isActive ? 'Disable' : 'Activate'}
-          </button>
+          confirmKey === `status:${row.id}` ? (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmKey(null);
+                  handleStatusToggle(row.id, !row.isActive);
+                }}
+                className="px-2.5 py-1 rounded bg-red-600 text-white text-xs font-medium"
+              >
+                Confirm
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmKey(null)}
+                className="px-2 py-1 rounded border border-sage/60 text-xs"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                row.isActive
+                  ? setConfirmKey(`status:${row.id}`)
+                  : handleStatusToggle(row.id, true)
+              }
+              className="px-3 py-1 rounded-md border border-sage/60 text-xs font-medium text-forest hover:bg-cream"
+            >
+              {row.isActive ? 'Disable' : 'Activate'}
+            </button>
+          )
         ) : (
           <span className="text-xs text-ink/50">Protected</span>
         ),
@@ -218,19 +247,44 @@ function AdminDashboard() {
     {
       key: 'actions',
       label: 'Manage Approval',
-      render: (row) => (
-        <button
-          type="button"
-          onClick={() => handleApprovalToggle(row.id, !row.isApproved)}
-          className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
-            row.isApproved
-              ? 'border border-amber-300 text-amber-900 hover:bg-amber-50'
-              : 'bg-forest text-white hover:bg-leaf'
-          }`}
-        >
-          {row.isApproved ? 'Revoke' : 'Approve'}
-        </button>
-      ),
+      render: (row) =>
+        confirmKey === `approval:${row.id}` ? (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmKey(null);
+                handleApprovalToggle(row.id, false);
+              }}
+              className="px-2.5 py-1 rounded bg-amber-700 text-white text-xs font-medium"
+            >
+              Confirm Revoke
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmKey(null)}
+              className="px-2 py-1 rounded border border-sage/60 text-xs"
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() =>
+              row.isApproved
+                ? setConfirmKey(`approval:${row.id}`)
+                : handleApprovalToggle(row.id, true)
+            }
+            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
+              row.isApproved
+                ? 'border border-amber-300 text-amber-900 hover:bg-amber-50'
+                : 'bg-forest text-white hover:bg-leaf'
+            }`}
+          >
+            {row.isApproved ? 'Revoke' : 'Approve'}
+          </button>
+        ),
     },
   ];
 
@@ -251,16 +305,37 @@ function AdminDashboard() {
     {
       key: 'actions',
       label: 'Remove',
-      render: (row) => (
-        <button
-          type="button"
-          onClick={() => handleDeleteProduct(row._id)}
-          aria-label={`Remove ${row.name}`}
-          className="p-1.5 rounded-md border border-red-200 text-red-700 hover:bg-red-50"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-        </button>
-      ),
+      render: (row) =>
+        confirmKey === `product:${row._id}` ? (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmKey(null);
+                handleDeleteProduct(row._id);
+              }}
+              className="px-2.5 py-1 rounded bg-red-600 text-white text-xs font-medium"
+            >
+              Confirm
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmKey(null)}
+              className="px-2 py-1 rounded border border-sage/60 text-xs"
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmKey(`product:${row._id}`)}
+            aria-label={`Remove ${row.name}`}
+            className="p-1.5 rounded-md border border-red-200 text-red-700 hover:bg-red-50"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        ),
     },
   ];
 
@@ -369,14 +444,47 @@ function AdminDashboard() {
           )}
 
           {activeTab === 'users' && (
-            <div className="space-y-3">
-              <h2 className="text-lg font-semibold text-forest">
-                User Management
-              </h2>
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold text-forest">
+                  User Management
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="search"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="Search name or email..."
+                    aria-label="Search users"
+                    className="px-3 py-1.5 rounded-md border border-sage/60 bg-white text-xs focus:outline-none focus:border-forest"
+                  />
+                  <select
+                    value={userRoleFilter}
+                    onChange={(e) => setUserRoleFilter(e.target.value)}
+                    aria-label="Filter users by role"
+                    className="px-3 py-1.5 rounded-md border border-sage/60 bg-white text-xs font-medium text-forest focus:outline-none focus:border-forest"
+                  >
+                    <option value="">All Roles</option>
+                    <option value="customer">Customer</option>
+                    <option value="vendor">Vendor</option>
+                    <option value="gardener">Gardener</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+              </div>
               <DashboardTable
                 columns={userColumns}
-                data={allUsers}
-                emptyTitle="No users found"
+                data={allUsers.filter((u) => {
+                  const matchesRole = !userRoleFilter || u.role === userRoleFilter;
+                  const q = userSearch.trim().toLowerCase();
+                  const matchesSearch =
+                    !q ||
+                    u.name?.toLowerCase().includes(q) ||
+                    u.email?.toLowerCase().includes(q);
+                  return matchesRole && matchesSearch;
+                })}
+                emptyTitle="No matching users found"
+                emptyDescription="Try clearing your search or role filter."
               />
             </div>
           )}

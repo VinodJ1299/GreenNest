@@ -13,12 +13,15 @@ import Footer from '../components/Footer';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { placeOrder } from '../services/orderService';
+import { fetchAddresses } from '../services/addressService';
 
 function CheckoutPage({ apiStatus = 'checking' }) {
   const { user } = useAuth();
   const { cart, cartLoading, refreshCart } = useCart();
   const navigate = useNavigate();
 
+  const [savedAddresses, setSavedAddresses] = useState([]);
+  const [selectedAddressId, setSelectedAddressId] = useState('new');
   const [form, setForm] = useState({
     fullName: user?.name || '',
     phone: user?.phone || '',
@@ -37,7 +40,64 @@ function CheckoutPage({ apiStatus = 'checking' }) {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (user) {
+    let isMounted = true;
+    fetchAddresses()
+      .then((data) => {
+        if (!isMounted) return;
+        const list = data?.addresses || [];
+        setSavedAddresses(list);
+        const defaultAddr = list.find((a) => a.isDefault) || list[0];
+        if (defaultAddr) {
+          setSelectedAddressId(defaultAddr._id);
+          setForm((prev) => ({
+            ...prev,
+            fullName: defaultAddr.fullName,
+            phone: defaultAddr.phone,
+            address: defaultAddr.landmark
+              ? `${defaultAddr.addressLine}, ${defaultAddr.landmark}`
+              : defaultAddr.addressLine,
+            city: defaultAddr.city,
+            state: defaultAddr.state,
+            postalCode: defaultAddr.postalCode,
+          }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const handleSelectSavedAddress = (addr) => {
+    setSelectedAddressId(addr._id);
+    setForm((prev) => ({
+      ...prev,
+      fullName: addr.fullName,
+      phone: addr.phone,
+      address: addr.landmark
+        ? `${addr.addressLine}, ${addr.landmark}`
+        : addr.addressLine,
+      city: addr.city,
+      state: addr.state,
+      postalCode: addr.postalCode,
+    }));
+  };
+
+  const handleUseNewAddress = () => {
+    setSelectedAddressId('new');
+    setForm((prev) => ({
+      ...prev,
+      fullName: user?.name || '',
+      phone: user?.phone || '',
+      address: '',
+      city: '',
+      state: '',
+      postalCode: '',
+    }));
+  };
+
+  useEffect(() => {
+    if (user && savedAddresses.length === 0) {
       setForm((prev) => ({
         ...prev,
         fullName: prev.fullName || user.name || '',
@@ -45,7 +105,7 @@ function CheckoutPage({ apiStatus = 'checking' }) {
         address: prev.address || user.address || '',
       }));
     }
-  }, [user]);
+  }, [user, savedAddresses.length]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -160,9 +220,63 @@ function CheckoutPage({ apiStatus = 'checking' }) {
                 noValidate
                 className="lg:col-span-7 bg-white border border-sage/35 rounded-xl p-6 sm:p-8 space-y-5"
               >
-                <h2 className="text-lg font-semibold text-forest">
-                  Shipping Information
-                </h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-lg font-semibold text-forest">
+                    Shipping Information
+                  </h2>
+                  <Link
+                    to="/addresses"
+                    className="text-xs font-semibold text-forest hover:text-leaf underline underline-offset-4"
+                  >
+                    Manage Addresses
+                  </Link>
+                </div>
+
+                {savedAddresses.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-ink/70">
+                      Select a saved address or enter a new one:
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {savedAddresses.map((addr) => (
+                        <button
+                          key={addr._id}
+                          type="button"
+                          onClick={() => handleSelectSavedAddress(addr)}
+                          className={`p-3 rounded-lg border text-left text-xs transition-colors ${
+                            selectedAddressId === addr._id
+                              ? 'border-leaf bg-cream/70'
+                              : 'border-sage/40 hover:border-forest/40'
+                          }`}
+                        >
+                          <span className="font-semibold text-forest block">
+                            {addr.addressType} &middot; {addr.fullName}
+                            {addr.isDefault ? ' (Default)' : ''}
+                          </span>
+                          <span className="text-ink/70 block truncate mt-0.5">
+                            {addr.addressLine}, {addr.city}
+                          </span>
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={handleUseNewAddress}
+                        className={`p-3 rounded-lg border text-left text-xs transition-colors ${
+                          selectedAddressId === 'new'
+                            ? 'border-leaf bg-cream/70'
+                            : 'border-sage/40 hover:border-forest/40'
+                        }`}
+                      >
+                        <span className="font-semibold text-forest block">
+                          + Enter a new delivery address
+                        </span>
+                        <span className="text-ink/60 block mt-0.5">
+                          Fill in custom shipping details
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {error && (
                   <div

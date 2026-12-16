@@ -14,6 +14,9 @@ import serviceRoutes from './routes/serviceRoutes.js';
 import gardenerServiceRoutes from './routes/gardenerServiceRoutes.js';
 import bookingRoutes from './routes/bookingRoutes.js';
 import gardenerBookingRoutes from './routes/gardenerBookingRoutes.js';
+import wishlistRoutes from './routes/wishlistRoutes.js';
+import addressRoutes from './routes/addressRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 
 // Load environment variables from .env file
@@ -56,6 +59,9 @@ app.use('/api/services', serviceRoutes);
 app.use('/api/gardener/services', gardenerServiceRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/gardener/bookings', gardenerBookingRoutes);
+app.use('/api/wishlist', wishlistRoutes);
+app.use('/api/addresses', addressRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // Centralized error handling
 app.use(notFound);

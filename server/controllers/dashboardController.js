@@ -4,6 +4,9 @@ import Product from '../models/Product.js';
 import Order from '../models/Order.js';
 import GardeningService from '../models/GardeningService.js';
 import Booking from '../models/Booking.js';
+import Wishlist from '../models/Wishlist.js';
+import Address from '../models/Address.js';
+import { createNotification } from '../services/notificationService.js';
 
 const sanitizeUser = (user) => ({
   id: user._id,
@@ -32,6 +35,8 @@ export const getCustomerDashboard = async (req, res, next) => {
       pendingBookings,
       confirmedBookings,
       recentBookings,
+      wishlistDoc,
+      addressCount,
     ] = await Promise.all([
       Order.countDocuments({ customer: req.user._id }),
       Order.find({ customer: req.user._id }).sort({ createdAt: -1 }).limit(5),
@@ -48,7 +53,23 @@ export const getCustomerDashboard = async (req, res, next) => {
         .populate('gardener', 'name')
         .sort({ createdAt: -1 })
         .limit(5),
+      Wishlist.findOne({ user: req.user._id }).populate({
+        path: 'products',
+        select: 'isActive vendor',
+        populate: { path: 'vendor', select: 'role isApproved isActive' },
+      }),
+      Address.countDocuments({ user: req.user._id }),
     ]);
+
+    const wishlistCount = (wishlistDoc?.products || []).filter(
+      (p) =>
+        p &&
+        p.isActive &&
+        p.vendor &&
+        p.vendor.role === 'vendor' &&
+        p.vendor.isApproved &&
+        p.vendor.isActive
+    ).length;
 
     return res.status(200).json({
       status: 'success',
@@ -59,7 +80,8 @@ export const getCustomerDashboard = async (req, res, next) => {
         pendingBookings,
         confirmedBookings,
         activeBookings: pendingBookings + confirmedBookings,
-        wishlistCount: 0,
+        wishlistCount,
+        addressCount,
       },
       recentOrders,
       recentBookings,
@@ -518,6 +540,19 @@ export const updateUserApproval = async (req, res, next) => {
     targetUser.isApproved = Boolean(isApproved);
     await targetUser.save();
 
+    if (targetUser.isApproved) {
+      const type =
+        targetUser.role === 'vendor' ? 'vendor_approved' : 'gardener_approved';
+      await createNotification({
+        recipient: targetUser._id,
+        type,
+        title: 'Account Approved',
+        message: `Your ${targetUser.role} account has been approved by an administrator. You can now access your dashboard.`,
+        relatedEntityType: 'account',
+        relatedEntityId: targetUser._id,
+      });
+    }
+
     return res.status(200).json({
       status: 'success',
       message: `${targetUser.name} approval status updated.`,
@@ -549,6 +584,17 @@ export const updateUserStatus = async (req, res, next) => {
 
     targetUser.isActive = Boolean(isActive);
     await targetUser.save();
+
+    await createNotification({
+      recipient: targetUser._id,
+      type: 'account_status_changed',
+      title: targetUser.isActive ? 'Account Activated' : 'Account Disabled',
+      message: targetUser.isActive
+        ? 'Your GreenNest account has been re-activated by an administrator.'
+        : 'Your GreenNest account has been disabled by an administrator.',
+      relatedEntityType: 'account',
+      relatedEntityId: targetUser._id,
+    });
 
     return res.status(200).json({
       status: 'success',

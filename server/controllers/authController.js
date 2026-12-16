@@ -169,3 +169,67 @@ export const getCurrentUser = (req, res) => {
     user: sanitizeUser(req.user),
   });
 };
+
+/**
+ * PATCH /api/auth/change-password
+ * Verifies current password, hashes and saves new password, and rotates auth token cookie.
+ */
+export const changePassword = async (req, res, next) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({
+        status: 'error',
+        message: errors.array()[0].msg,
+      });
+    }
+
+    if (!ensureDbConnected(res)) return;
+
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'New password and confirmation do not match.',
+      });
+    }
+
+    if (newPassword === currentPassword) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'New password must be different from your current password.',
+      });
+    }
+
+    const user = await User.findById(req.user._id).select('+password');
+    if (!user || !user.isActive) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'User account not found.',
+      });
+    }
+
+    const isMatch = await user.comparePassword(currentPassword);
+    if (!isMatch) {
+      return res.status(401).json({
+        status: 'error',
+        message: 'Current password is incorrect.',
+      });
+    }
+
+    user.password = newPassword;
+    await user.save();
+
+    // Rotate JWT cookie after password change
+    const newToken = generateToken(user);
+    setAuthCookie(res, newToken);
+
+    return res.status(200).json({
+      status: 'success',
+      message: 'Password updated successfully.',
+    });
+  } catch (error) {
+    next(error);
+  }
+};

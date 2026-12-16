@@ -5,6 +5,7 @@ import {
   loginUser,
   logoutUser,
   getCurrentUser,
+  changePassword,
 } from '../controllers/authController.js';
 import { authenticateUser } from '../middleware/authMiddleware.js';
 
@@ -47,9 +48,29 @@ const loginValidation = [
   body('password').notEmpty().withMessage('Password is required.'),
 ];
 
+const changePasswordValidation = [
+  body('currentPassword')
+    .notEmpty()
+    .withMessage('Current password is required.'),
+  body('newPassword')
+    .notEmpty()
+    .withMessage('New password is required.')
+    .isLength({ min: 8 })
+    .withMessage('New password must be at least 8 characters long.'),
+  body('confirmPassword')
+    .notEmpty()
+    .withMessage('Please confirm your new password.'),
+];
+
 router.post('/register', registerValidation, registerUser);
 router.post('/login', loginValidation, loginUser);
 router.post('/logout', logoutUser);
 router.get('/me', authenticateUser, getCurrentUser);
+router.patch(
+  '/change-password',
+  authenticateUser,
+  changePasswordValidation,
+  changePassword
+);
 
 export default router;

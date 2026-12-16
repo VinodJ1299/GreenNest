@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { validationResult } from 'express-validator';
 import GardeningService from '../models/GardeningService.js';
 import Booking from '../models/Booking.js';
+import { createNotification } from '../services/notificationService.js';
 
 const GARDENER_TRANSITIONS = {
   Pending: ['Confirmed', 'Rejected'],
@@ -173,6 +174,16 @@ export const createBooking = async (req, res, next) => {
       paymentStatus: 'Pending',
     });
 
+    await createNotification({
+      recipient: gardener._id,
+      type: 'booking_created',
+      title: 'New Gardening Booking Request',
+      message: `New ${service.name} request (${booking.bookingNumber}) for ${booking.scheduledDate} at ${booking.scheduledTime}.`,
+      relatedEntityType: 'booking',
+      relatedEntityId: booking._id,
+      dedupeKey: `booking_created:${booking._id}`,
+    });
+
     return res.status(201).json({
       status: 'success',
       message: 'Service booking request submitted.',
@@ -281,6 +292,16 @@ export const cancelMyBooking = async (req, res, next) => {
     booking.paymentStatus = 'Cancelled';
     await booking.save();
 
+    await createNotification({
+      recipient: booking.gardener?._id || booking.gardener,
+      type: 'booking_cancelled',
+      title: 'Booking Cancelled by Customer',
+      message: `Booking ${booking.bookingNumber} (${booking.serviceName}) for ${booking.scheduledDate} was cancelled.`,
+      relatedEntityType: 'booking',
+      relatedEntityId: booking._id,
+      dedupeKey: `booking_cancelled_cust:${booking._id}`,
+    });
+
     return res.status(200).json({
       status: 'success',
       message: 'Booking cancelled successfully.',
@@ -365,6 +386,25 @@ export const updateGardenerBookingStatus = async (req, res, next) => {
     }
 
     await booking.save();
+
+    const bookingTypeMap = {
+      Confirmed: 'booking_confirmed',
+      Rejected: 'booking_rejected',
+      Completed: 'booking_completed',
+      Cancelled: 'booking_cancelled',
+    };
+    const notifType = bookingTypeMap[nextStatus];
+    if (notifType) {
+      await createNotification({
+        recipient: booking.customer?._id || booking.customer,
+        type: notifType,
+        title: `Booking ${nextStatus}`,
+        message: `Your booking ${booking.bookingNumber} (${booking.serviceName}) was marked as ${nextStatus}.`,
+        relatedEntityType: 'booking',
+        relatedEntityId: booking._id,
+        dedupeKey: `${notifType}:${booking._id}`,
+      });
+    }
 
     return res.status(200).json({
       status: 'success',

@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Sprout,
   ShoppingBag,
+  Heart,
   Check,
   Minus,
   Plus,
@@ -17,12 +18,14 @@ import Footer from '../components/Footer';
 import { fetchProductById } from '../services/productService';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useWishlist } from '../context/WishlistContext';
 
 function ProductDetailsPage({ cartCount = 0, apiStatus = 'checking' }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const { isAuthenticated, user } = useAuth();
   const { addToCart } = useCart();
+  const { isInWishlist, toggleWishlist } = useWishlist();
 
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -251,35 +254,78 @@ function ProductDetailsPage({ cartCount = 0, apiStatus = 'checking' }) {
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleAddToCart}
-                    disabled={isOutOfStock || adding}
-                    className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3 rounded-md text-sm font-semibold transition-colors ${
-                      isOutOfStock
-                        ? 'bg-slate-100 text-ink/45 cursor-not-allowed border border-sage/30'
-                        : 'bg-forest text-white hover:bg-leaf disabled:opacity-60'
-                    }`}
-                  >
-                    {adding ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Adding to Cart...</span>
-                      </>
-                    ) : addedNotice ? (
-                      <>
-                        <Check className="w-4 h-4" />
-                        <span>Added to Cart</span>
-                      </>
-                    ) : (
-                      <>
-                        <ShoppingBag className="w-4 h-4" />
-                        <span>
-                          {isOutOfStock ? 'Out of Stock' : 'Add to Cart'}
-                        </span>
-                      </>
-                    )}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handleAddToCart}
+                      disabled={isOutOfStock || adding}
+                      className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3 rounded-md text-sm font-semibold transition-colors ${
+                        isOutOfStock
+                          ? 'bg-slate-100 text-ink/45 cursor-not-allowed border border-sage/30'
+                          : 'bg-forest text-white hover:bg-leaf disabled:opacity-60'
+                      }`}
+                    >
+                      {adding ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Adding to Cart...</span>
+                        </>
+                      ) : addedNotice ? (
+                        <>
+                          <Check className="w-4 h-4" />
+                          <span>Added to Cart</span>
+                        </>
+                      ) : (
+                        <>
+                          <ShoppingBag className="w-4 h-4" />
+                          <span>
+                            {isOutOfStock ? 'Out of Stock' : 'Add to Cart'}
+                          </span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setCartActionError('');
+                        if (!isAuthenticated) {
+                          navigate('/login');
+                          return;
+                        }
+                        if (user?.role !== 'customer') {
+                          setCartActionError(
+                            'Only customer accounts can save items to wishlist.'
+                          );
+                          return;
+                        }
+                        try {
+                          await toggleWishlist(product.id);
+                        } catch (err) {
+                          setCartActionError(
+                            err.response?.data?.message ||
+                              'Unable to update wishlist.'
+                          );
+                        }
+                      }}
+                      className={`inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md border text-sm font-semibold transition-colors ${
+                        isInWishlist(product.id)
+                          ? 'border-red-200 bg-red-50 text-red-700'
+                          : 'border-forest/30 bg-white text-forest hover:bg-cream'
+                      }`}
+                    >
+                      <Heart
+                        className={`w-4 h-4 ${
+                          isInWishlist(product.id) ? 'fill-red-600' : ''
+                        }`}
+                      />
+                      <span>
+                        {isInWishlist(product.id)
+                          ? 'Saved in Wishlist'
+                          : 'Add to Wishlist'}
+                      </span>
+                    </button>
+                  </div>
 
                   {cartActionError && (
                     <p className="text-xs text-red-700">{cartActionError}</p>

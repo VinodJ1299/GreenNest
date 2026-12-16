@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sprout, Search, ShoppingBag, Menu, X, LogOut, User, LayoutDashboard } from 'lucide-react';
+import { Sprout, Search, ShoppingBag, Heart, Bell, Menu, X, LogOut, User, LayoutDashboard } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useWishlist } from '../context/WishlistContext';
+import { useNotifications } from '../context/NotificationContext';
 import { getDashboardPathForUser } from '../routes/ProtectedRoute';
 
 const NAV_LINKS = [
@@ -18,9 +20,46 @@ function Navbar({ cartCount: propCartCount = 0 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef(null);
   const { user, isAuthenticated, logout } = useAuth();
   const { cartCount: persistentCartCount, isCustomer } = useCart();
+  const { wishlistCount } = useWishlist();
+  const { notifications, unreadCount, markAsRead, refreshNotifications } =
+    useNotifications();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (notifRef.current && !notifRef.current.contains(event.target)) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleNotificationClick = async (notif) => {
+    if (!notif.isRead) {
+      await markAsRead(notif._id);
+    }
+    setNotifOpen(false);
+    if (notif.relatedEntityType === 'order' && notif.relatedEntityId) {
+      navigate(
+        user?.role === 'customer'
+          ? `/orders/${notif.relatedEntityId}`
+          : getDashboardPathForUser(user)
+      );
+    } else if (notif.relatedEntityType === 'booking' && notif.relatedEntityId) {
+      navigate(
+        user?.role === 'customer'
+          ? `/my-bookings/${notif.relatedEntityId}`
+          : getDashboardPathForUser(user)
+      );
+    } else {
+      navigate('/notifications');
+    }
+  };
 
   const cartCount = isCustomer ? persistentCartCount : propCartCount;
 
@@ -108,6 +147,89 @@ function Navbar({ cartCount: propCartCount = 0 }) {
               </button>
             )}
 
+            {isCustomer && (
+              <Link
+                to="/wishlist"
+                aria-label={`Wishlist with ${wishlistCount} items`}
+                className="relative p-2 rounded-md text-ink/80 hover:text-forest hover:bg-cream transition-colors"
+              >
+                <Heart className="w-5 h-5" />
+                <span className="absolute -top-0.5 -right-0.5 min-w-4.5 h-4.5 px-1 rounded-full bg-forest text-white text-[11px] font-semibold flex items-center justify-center">
+                  {wishlistCount}
+                </span>
+              </Link>
+            )}
+
+            {isAuthenticated && (
+              <div className="relative" ref={notifRef}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !notifOpen;
+                    setNotifOpen(next);
+                    if (next) refreshNotifications();
+                  }}
+                  aria-label={`Notifications (${unreadCount} unread)`}
+                  className="relative p-2 rounded-md text-ink/80 hover:text-forest hover:bg-cream transition-colors"
+                >
+                  <Bell className="w-5 h-5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 min-w-4.5 h-4.5 px-1 rounded-full bg-red-600 text-white text-[11px] font-semibold flex items-center justify-center">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-80 bg-white border border-sage/45 rounded-xl shadow-lg overflow-hidden z-50">
+                    <div className="px-4 py-3 border-b border-sage/25 flex items-center justify-between bg-cream/50">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-forest">
+                        Notifications
+                      </span>
+                      <Link
+                        to="/notifications"
+                        onClick={() => setNotifOpen(false)}
+                        className="text-xs font-semibold text-leaf hover:underline"
+                      >
+                        View all
+                      </Link>
+                    </div>
+
+                    {notifications.length === 0 ? (
+                      <div className="p-5 text-center text-xs text-ink/65">
+                        No notifications yet.
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-sage/20 max-h-72 overflow-y-auto">
+                        {notifications.slice(0, 5).map((notif) => (
+                          <button
+                            key={notif._id}
+                            type="button"
+                            onClick={() => handleNotificationClick(notif)}
+                            className={`w-full text-left px-4 py-3 hover:bg-cream/50 transition-colors ${
+                              notif.isRead ? '' : 'bg-cream/35'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2">
+                              {!notif.isRead && (
+                                <span className="w-2 h-2 rounded-full bg-leaf shrink-0" />
+                              )}
+                              <p className="text-xs font-semibold text-forest truncate">
+                                {notif.title}
+                              </p>
+                            </div>
+                            <p className="text-xs text-ink/70 line-clamp-2 mt-0.5">
+                              {notif.message}
+                            </p>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             <Link
               to="/cart"
               aria-label={`Shopping cart with ${cartCount} items`}
@@ -150,6 +272,89 @@ function Navbar({ cartCount: propCartCount = 0 }) {
 
           {/* Mobile Actions */}
           <div className="flex md:hidden items-center gap-2">
+            {isCustomer && (
+              <Link
+                to="/wishlist"
+                aria-label={`Wishlist with ${wishlistCount} items`}
+                className="relative p-2 rounded-md text-ink/80 hover:text-forest hover:bg-cream transition-colors"
+              >
+                <Heart className="w-5 h-5" />
+                <span className="absolute -top-0.5 -right-0.5 min-w-4.5 h-4.5 px-1 rounded-full bg-forest text-white text-[11px] font-semibold flex items-center justify-center">
+                  {wishlistCount}
+                </span>
+              </Link>
+            )}
+
+            {isAuthenticated && (
+              <div className="relative" ref={notifRef}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !notifOpen;
+                    setNotifOpen(next);
+                    if (next) refreshNotifications();
+                  }}
+                  aria-label={`Notifications (${unreadCount} unread)`}
+                  className="relative p-2 rounded-md text-ink/80 hover:text-forest hover:bg-cream transition-colors"
+                >
+                  <Bell className="w-5 h-5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 min-w-4.5 h-4.5 px-1 rounded-full bg-red-600 text-white text-[11px] font-semibold flex items-center justify-center">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-80 bg-white border border-sage/45 rounded-xl shadow-lg overflow-hidden z-50">
+                    <div className="px-4 py-3 border-b border-sage/25 flex items-center justify-between bg-cream/50">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-forest">
+                        Notifications
+                      </span>
+                      <Link
+                        to="/notifications"
+                        onClick={() => setNotifOpen(false)}
+                        className="text-xs font-semibold text-leaf hover:underline"
+                      >
+                        View all
+                      </Link>
+                    </div>
+
+                    {notifications.length === 0 ? (
+                      <div className="p-5 text-center text-xs text-ink/65">
+                        No notifications yet.
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-sage/20 max-h-72 overflow-y-auto">
+                        {notifications.slice(0, 5).map((notif) => (
+                          <button
+                            key={notif._id}
+                            type="button"
+                            onClick={() => handleNotificationClick(notif)}
+                            className={`w-full text-left px-4 py-3 hover:bg-cream/50 transition-colors ${
+                              notif.isRead ? '' : 'bg-cream/35'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2">
+                              {!notif.isRead && (
+                                <span className="w-2 h-2 rounded-full bg-leaf shrink-0" />
+                              )}
+                              <p className="text-xs font-semibold text-forest truncate">
+                                {notif.title}
+                              </p>
+                            </div>
+                            <p className="text-xs text-ink/70 line-clamp-2 mt-0.5">
+                              {notif.message}
+                            </p>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             <Link
               to="/cart"
               aria-label={`Shopping cart with ${cartCount} items`}
