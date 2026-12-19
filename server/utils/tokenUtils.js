@@ -25,14 +25,24 @@ export const generateToken = (user) => {
 
 /**
  * Sets an HTTP-only authentication cookie on the response.
+ * 
+ * For cross-origin hosting (Netlify frontend + Render backend with different domains),
+ * we need: sameSite: 'none' + secure: true in production.
+ * 
+ * In development: sameSite: 'lax' + secure: false (HTTP is fine locally).
  */
 export const setAuthCookie = (res, token) => {
   const isProduction = process.env.NODE_ENV === 'production';
 
+  // In production with cross-origin hosting (Netlify + Render different domains):
+  // - secure: true (cookie only sent over HTTPS)
+  // - sameSite: 'none' (allows cross-site cookies)
+  // 
+  // In development: sameSite: 'lax' + secure: false works with HTTP localhost
   res.cookie('token', token, {
     httpOnly: true,
     secure: isProduction,
-    sameSite: 'lax',
+    sameSite: isProduction ? 'none' : 'lax',
     maxAge: COOKIE_MAX_AGE_MS,
     path: '/',
   });
@@ -47,7 +57,7 @@ export const clearAuthCookie = (res) => {
   res.clearCookie('token', {
     httpOnly: true,
     secure: isProduction,
-    sameSite: 'lax',
+    sameSite: isProduction ? 'none' : 'lax',
     path: '/',
   });
 };
