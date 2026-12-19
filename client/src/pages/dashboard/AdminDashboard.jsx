@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Star,
+  BarChart3,
 } from 'lucide-react';
 import DashboardLayout from '../../components/dashboard/DashboardLayout';
 import StatCard from '../../components/dashboard/StatCard';
@@ -30,9 +31,11 @@ import {
   moderateAdminReview,
   deleteAdminReview,
 } from '../../services/reviewService';
+import AdminAnalyticsPanel from '../../components/analytics/AdminAnalyticsPanel';
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'analytics', label: 'Analytics & Reports', icon: BarChart3 },
   { id: 'users', label: 'User Management', icon: Users },
   { id: 'vendors', label: 'Vendor Management', icon: Store },
   { id: 'gardeners', label: 'Gardener Management', icon: Sprout },
@@ -879,6 +882,8 @@ function AdminDashboard() {
               )}
             </div>
           )}
+
+          {activeTab === 'analytics' && <AdminAnalyticsPanel />}
         </div>
       )}
     </DashboardLayout>
